@@ -36,6 +36,15 @@ public abstract class SettingsWidgetFactory {
 
     public abstract WWidget create(GuiTheme theme, Settings settings, String filter);
 
+    public void addEditor(WTable table, Setting<?> setting) {
+        Factory factory = getFactory(setting.getClass());
+        if (factory != null) factory.create(table, setting);
+    }
+
+    public static boolean hasCustomFactory(Setting<?> setting) {
+        return customFactories.containsKey(setting.getClass());
+    }
+
     protected Factory getFactory(Class<?> settingClass) {
         if (customFactories.containsKey(settingClass)) return customFactories.get(settingClass).apply(theme);
         return factories.get(settingClass);

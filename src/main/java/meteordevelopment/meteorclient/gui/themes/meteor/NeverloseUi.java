@@ -8,8 +8,6 @@ package meteordevelopment.meteorclient.gui.themes.meteor;
 import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import java.util.Locale;
-import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 /** Clean-room rendering primitives for the 830 x 580 Neverlose layout. */
 public final class NeverloseUi {
@@ -78,14 +76,8 @@ public final class NeverloseUi {
         meteordevelopment.meteorclient.gui.renderer.UiBrand.render(renderer, theme, x, y);
     }
 
-    public static void profile(GuiRenderer renderer, GuiTheme theme, double x, double y, String status) {
-        String username = mc.getUser().getName();
-        String initial = username.isEmpty() ? "U" : username.substring(0, username.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
-        glass(renderer, theme, x + s(theme, 20), y + s(theme, 536), s(theme, 28), s(theme, 28), s(theme, 14), activeSurface(theme));
-        renderer.textScaled(initial, x + s(theme, 34) - theme.textWidth(initial) * 0.9 / 2,
-            y + s(theme, 550) - theme.textHeight() * 0.9 / 2, text(theme), 0.9);
-        renderer.textScaled(fit(theme, username, s(theme, 110), 0.9), x + s(theme, 60), y + s(theme, 534), text(theme), 0.9);
-        renderer.textScaled(fit(theme, status, s(theme, 110), 0.73), x + s(theme, 60), y + s(theme, 553), muted(theme), 0.73);
+    public static Color accent(GuiTheme theme) {
+        return theme instanceof MeteorGuiTheme modern ? modern.menuAccent.get() : ACCENT;
     }
 
     public static void window(GuiRenderer renderer, GuiTheme theme, double x, double y, double width, double height) {
@@ -137,16 +129,26 @@ public final class NeverloseUi {
 
     public static void glass(GuiRenderer renderer, GuiTheme theme, double x, double y, double width, double height,
                              double radius, Color tint, Color border, double opacity) {
+        if (opacity <= 0) return;
+        if (tint.r != tint.g || tint.g != tint.b) {
+            int gray = (int) Math.round(tint.r * 0.2126 + tint.g * 0.7152 + tint.b * 0.0722);
+            tint = new Color(gray, gray, gray, tint.a);
+        }
+        tintedGlass(renderer, theme, x, y, width, height, radius, tint, border, opacity);
+    }
+
+    public static void tintedGlass(GuiRenderer renderer, GuiTheme theme, double x, double y, double width, double height,
+                                   double radius, Color tint, Color border, double opacity) {
         opacity = Math.clamp(opacity, 0, 1);
         if (opacity == 0) return;
-        int gray = (int) Math.round(tint.r * 0.2126 + tint.g * 0.7152 + tint.b * 0.0722);
         var backdrop = effects(theme) && ModernWidgetStyle.isModernScreen() ? renderer.backdropTexture() : null;
         if (backdrop != null) {
-            renderer.glassMaterial(x, y, width, height, radius, backdrop, new Color(gray, gray, gray, tint.a),
+            renderer.glassMaterial(x, y, width, height, radius, backdrop, tint,
                 border == null ? Color.WHITE : border, border == null ? 0 : Math.max(0.75, s(theme, 0.75)), opacity);
         } else {
-            renderer.roundedQuad(x, y, width, height, radius, new Color(gray, gray, gray, (int) (255 * opacity)));
-            if (border != null) outline(renderer, theme, x, y, width, height, radius, border);
+            renderer.roundedQuad(x, y, width, height, radius, new Color(tint.r, tint.g, tint.b, (int) (255 * opacity)));
+            if (border != null) outline(renderer, theme, x, y, width, height, radius,
+                opacity == 1 ? border : new Color(border.r, border.g, border.b, (int) (border.a * opacity)));
         }
     }
 
@@ -186,57 +188,18 @@ public final class NeverloseUi {
         return text.substring(0, end) + suffix;
     }
 
-    /** Consistent 16px line icons; no font or emoji fallback. */
-    public static void icon(GuiRenderer r, String name, double x, double y, double size, Color color) {
-        double u = size / 16;
-        switch (name) {
-            case "Combat" -> {
-                r.line(x + 3*u, y + 2*u, x + 13*u, y + 14*u, color);
-                r.line(x + 13*u, y + 2*u, x + 3*u, y + 14*u, color);
-                r.line(x + u, y + 10*u, x + 6*u, y + 14*u, color);
-                r.line(x + 10*u, y + 14*u, x + 15*u, y + 10*u, color);
-            }
-            case "Player" -> {
-                r.roundedOutline(x + 5*u, y + u, 6*u, 6*u, 3*u, u, color);
-                r.roundedOutline(x + 2*u, y + 9*u, 12*u, 6*u, 3*u, u, color);
-            }
-            case "Movement" -> {
-                r.line(x + 2*u, y + 2*u, x + 14*u, y + 8*u, color);
-                r.line(x + 14*u, y + 8*u, x + 2*u, y + 14*u, color);
-                r.line(x + 2*u, y + 14*u, x + 5*u, y + 8*u, color);
-                r.line(x + 5*u, y + 8*u, x + 2*u, y + 2*u, color);
-            }
-            case "Render" -> {
-                r.roundedOutline(x + u, y + 4*u, 14*u, 8*u, 4*u, u, color);
-                r.roundedQuad(x + 6*u, y + 6*u, 4*u, 4*u, 2*u, color);
-            }
-            case "World" -> {
-                r.roundedOutline(x + u, y + u, 14*u, 14*u, 7*u, u, color);
-                r.roundedOutline(x + 5*u, y + u, 6*u, 14*u, 3*u, u, color);
-                r.line(x + u, y + 8*u, x + 15*u, y + 8*u, color);
-            }
-            case "Favorites" -> {
-                for (int i = 0; i < 10; i++) {
-                    double a = -Math.PI/2 + i*Math.PI/5, b = a + Math.PI/5;
-                    double ra = (i%2 == 0 ? 7 : 3)*u, rb = (i%2 == 0 ? 3 : 7)*u;
-                    r.line(x + 8*u + Math.cos(a)*ra, y + 8*u + Math.sin(a)*ra,
-                        x + 8*u + Math.cos(b)*rb, y + 8*u + Math.sin(b)*rb, color);
-                }
-            }
-            case "Misc" -> {
-                for (int i = 0; i < 3; i++) {
-                    r.line(x + u, y + (3 + i*5)*u, x + 15*u, y + (3 + i*5)*u, color);
-                    r.roundedQuad(x + (i == 1 ? 9 : 4)*u, y + (1 + i*5)*u, 3*u, 4*u, u, color);
-                }
-            }
-            case "Search" -> {
-                r.roundedOutline(x + 2*u, y + u, 9*u, 9*u, 4.5*u, u, color);
-                r.line(x + 10*u, y + 9*u, x + 14*u, y + 14*u, color);
-            }
-            default -> {
-                for (int i = 0; i < 4; i++) r.roundedOutline(x + (i%2)*8*u + u,
-                    y + (i/2)*8*u + u, 5*u, 5*u, u, u, color);
-            }
-        }
+    public static void icon(GuiRenderer renderer, String name, double x, double y, double size, Color color) {
+        GuiRenderer.Icon icon = switch (name) {
+            case "Combat" -> GuiRenderer.Icon.SWORDS;
+            case "Player" -> GuiRenderer.Icon.PERSON;
+            case "Movement" -> GuiRenderer.Icon.SEND;
+            case "Render" -> GuiRenderer.Icon.EYE;
+            case "World" -> GuiRenderer.Icon.GLOBE;
+            case "Misc" -> GuiRenderer.Icon.SLIDERS;
+            case "Favorites" -> GuiRenderer.Icon.STAR;
+            case "Search" -> GuiRenderer.Icon.SEARCH;
+            default -> GuiRenderer.Icon.GRID;
+        };
+        renderer.icon(x, y, size, icon, color);
     }
 }

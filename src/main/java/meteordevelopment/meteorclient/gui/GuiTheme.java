@@ -21,6 +21,7 @@ import meteordevelopment.meteorclient.gui.widgets.input.*;
 import meteordevelopment.meteorclient.gui.widgets.pressable.*;
 import meteordevelopment.meteorclient.renderer.Texture;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
+import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.Settings;
 import meteordevelopment.meteorclient.systems.accounts.Account;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -251,6 +252,10 @@ public abstract class GuiTheme implements ISerializable<GuiTheme> {
 
     public WWidget settings(Settings settings) {
         return settings(settings, "");
+    }
+
+    public void addSettingEditor(WTable table, Setting<?> setting) {
+        settingsFactory.addEditor(table, setting);
     }
 
     // Screens

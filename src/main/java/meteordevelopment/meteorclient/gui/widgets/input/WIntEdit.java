@@ -5,9 +5,7 @@
 
 package meteordevelopment.meteorclient.gui.widgets.input;
 
-import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
-
-public class WIntEdit extends WHorizontalList {
+public class WIntEdit extends WNumberEdit {
     private int value;
 
     public final int min, max;
@@ -17,9 +15,6 @@ public class WIntEdit extends WHorizontalList {
 
     public Runnable action;
     public Runnable actionOnRelease;
-
-    private WTextBox textBox;
-    private WSlider slider;
 
     public WIntEdit(int value, int min, int max, int sliderMin, int sliderMax, boolean noSlider) {
         this.value = value;

@@ -106,17 +106,20 @@ public abstract class WSlider extends WWidget {
 
     @Override
     public boolean onMouseReleased(MouseButtonEvent click) {
-        if (dragging) {
-            if (value != valueAtDragStart && actionOnRelease != null) {
-                actionOnRelease.run();
-            }
+        if (!dragging) return false;
+        finishDrag();
+        return true;
+    }
 
-            dragging = false;
-            setFocused(false);
-            return true;
-        }
+    @Override
+    public void onMenuHidden() {
+        if (dragging) finishDrag();
+    }
 
-        return false;
+    private void finishDrag() {
+        dragging = false;
+        setFocused(false);
+        if (value != valueAtDragStart && actionOnRelease != null) actionOnRelease.run();
     }
 
     @Override

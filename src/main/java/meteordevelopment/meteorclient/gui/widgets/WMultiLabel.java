@@ -19,6 +19,13 @@ public abstract class WMultiLabel extends WLabel {
         this.maxWidth = maxWidth;
     }
 
+    public void limitWidth(double width) {
+        if (maxWidth == 0 || maxWidth > width) {
+            maxWidth = width;
+            invalidate();
+        }
+    }
+
     @Override
     protected void onCalculateSize() {
         lines.clear();

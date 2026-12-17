@@ -5,11 +5,9 @@
 
 package meteordevelopment.meteorclient.gui.widgets.input;
 
-import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
-
 import java.util.Locale;
 
-public class WDoubleEdit extends WHorizontalList {
+public class WDoubleEdit extends WNumberEdit {
     private double value;
 
     private final double min, max;
@@ -21,9 +19,6 @@ public class WDoubleEdit extends WHorizontalList {
 
     public Runnable action;
     public Runnable actionOnRelease;
-
-    private WTextBox textBox;
-    private WSlider slider;
 
     public WDoubleEdit(double value, double min, double max, double sliderMin, double sliderMax, int decimalPlaces, boolean noSlider) {
         this.value = value;

@@ -93,7 +93,7 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
 
         // Calculate width and set it as minimum width
         list.calculateSize();
-        if (!(mc.gui.screen() instanceof ModuleScreen)) list.minWidth = list.width;
+        list.minWidth = list.width;
 
         // Remove hidden settings
         for (RemoveInfo removeInfo : removeInfoList) {
@@ -109,15 +109,10 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
     }
 
     private void group(WVerticalList list, SettingGroup group, String filter, List<RemoveInfo> removeInfoList) {
-        boolean material = mc.gui.screen() instanceof ModuleScreen;
-        WSection section = list.add(theme.section(group.name, material || group.sectionExpanded)).expandX().widget();
-        if (!material) section.action = () -> group.sectionExpanded = section.isExpanded();
+        WSection section = list.add(theme.section(group.name, group.sectionExpanded)).expandX().widget();
+        section.action = () -> group.sectionExpanded = section.isExpanded();
 
         WTable table = section.add(theme.table()).expandX().widget();
-        if (material) {
-            table.horizontalSpacing = 8;
-            table.verticalSpacing = 4;
-        }
 
         RemoveInfo removeInfo = null;
 
@@ -131,20 +126,10 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
                 removeInfo.markRowForRemoval();
             }
 
-            // The rewritten module screen uses one regular text scale for every row.
-            // Bold/title metrics here made labels jump vertically and appear larger
-            // than dropdowns, switches and numeric values in the same grid.
-            Cell<WLabel> labelCell = table.add(theme.label(setting.title, false));
-            if (material) {
-                double labelWidth = mc.gui.screen() instanceof ModuleScreen moduleScreen
-                    ? moduleScreen.materialSettingLabelWidth() : 150;
-                labelCell.minWidth(labelWidth).centerY().padVertical(7);
-            }
-            else labelCell.top().marginTop(settingTitleTopMargin());
+            Cell<WLabel> labelCell = table.add(theme.label(setting.title, false)).top().marginTop(settingTitleTopMargin());
             labelCell.widget().tooltip = setting.description;
 
-            Factory factory = getFactory(setting.getClass());
-            if (factory != null) factory.create(table, setting);
+            addEditor(table, setting);
 
             table.row();
         }

@@ -1,7 +1,10 @@
 param(
     [Parameter(Mandatory = $true)][string]$MinecraftHome,
     [Parameter(Mandatory = $true)][string]$Version,
-    [Parameter(Mandatory = $true)][string]$JavaHome
+    [Parameter(Mandatory = $true)][string]$JavaHome,
+    [ValidateSet('ColorPickerCheck', 'ProfileMenuCheck', 'MenuFadeCheck')][string]$Fixture = 'ColorPickerCheck',
+    [ValidateSet('vulkan', 'opengl')][string]$Backend = 'vulkan',
+    [string]$WorldSource
 )
 $ErrorActionPreference = 'Stop'
 $pickerProject = Split-Path $PSScriptRoot -Parent
@@ -10,7 +13,15 @@ $pickerVersion = Get-Content -Raw -LiteralPath (Join-Path $pickerVersionDir "$Ve
 if ($pickerVersion.inheritsFrom -or $pickerVersion.mainClass -ne 'net.fabricmc.loader.impl.launch.knot.KnotClient') {
     throw 'Use a complete installed Fabric version manifest.'
 }
-$pickerRoot = Join-Path $pickerProject ('build/color-picker-check/' + [guid]::NewGuid().ToString('N'))
+switch ($Fixture) {
+    'ProfileMenuCheck' { $checkId = 'profile-menu-check'; $checkUser = 'ProfileCheck' }
+    'MenuFadeCheck' { $checkId = 'menu-fade-check'; $checkUser = 'FadeCheck' }
+    default { $checkId = 'color-picker-check'; $checkUser = 'PickerCheck' }
+}
+if ($WorldSource -and ($Fixture -ne 'ProfileMenuCheck' -or !(Test-Path -LiteralPath (Join-Path $WorldSource 'level.dat')))) {
+    throw 'WorldSource requires the profile menu fixture and a test world containing level.dat.'
+}
+$pickerRoot = Join-Path $pickerProject ("build/$checkId/" + [guid]::NewGuid().ToString('N'))
 $pickerRun = Join-Path $pickerRoot 'run'
 $pickerClasses = Join-Path $pickerRoot 'classes'
 $pickerMods = Join-Path $pickerRun 'mods'
@@ -56,25 +67,32 @@ try {
     $pickerZip.Dispose()
 }
 $pickerCompileClasspath = $pickerClasspath + $pickerMeteor + @(Get-ChildItem -LiteralPath $pickerDeps -Filter '*.jar' | Select-Object -ExpandProperty FullName)
-& (Join-Path $JavaHome 'bin/javac.exe') -encoding UTF-8 -cp ($pickerCompileClasspath -join ';') -d $pickerClasses (Join-Path $PSScriptRoot 'ColorPickerCheck.java')
-if ($LASTEXITCODE -ne 0) { throw 'Could not compile color picker check.' }
+& (Join-Path $JavaHome 'bin/javac.exe') -encoding UTF-8 -cp ($pickerCompileClasspath -join ';') -d $pickerClasses (Join-Path $PSScriptRoot "$Fixture.java")
+if ($LASTEXITCODE -ne 0) { throw "Could not compile $Fixture." }
 @{
-    schemaVersion = 1; id = 'color-picker-check'; version = '1.0.0'; environment = 'client'
-    entrypoints = @{ client = @('ColorPickerCheck') }
+    schemaVersion = 1; id = $checkId; version = '1.0.0'; environment = 'client'
+    entrypoints = @{ client = @($Fixture) }
     depends = @{ 'meteor-client' = '*' }
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $pickerClasses 'fabric.mod.json') -Encoding utf8
-& (Join-Path $JavaHome 'bin/jar.exe') --create --file (Join-Path $pickerMods 'color-picker-check.jar') -C $pickerClasses .
-if ($LASTEXITCODE -ne 0) { throw 'Could not package color picker check.' }
-@('preferredGraphicsBackend:"vulkan"', 'fullscreen:false', 'maxFps:60', 'renderDistance:2',
+& (Join-Path $JavaHome 'bin/jar.exe') --create --file (Join-Path $pickerMods "$checkId.jar") -C $pickerClasses .
+if ($LASTEXITCODE -ne 0) { throw "Could not package $Fixture." }
+@(('preferredGraphicsBackend:"' + $Backend + '"'), 'fullscreen:false', 'maxFps:60', 'renderDistance:2',
     'simulationDistance:5', 'soundCategory_master:0.0') |
     Set-Content -LiteralPath (Join-Path $pickerRun 'options.txt') -Encoding utf8
 $pickerArguments = @(
     '-Xmx2G', '--enable-native-access=ALL-UNNAMED', '-cp', ($pickerClasspath -join ';'), $pickerVersion.mainClass,
-    '--username', 'PickerCheck', '--version', $Version, '--gameDir', $pickerRun,
+    '--username', $checkUser, '--version', $Version, '--gameDir', $pickerRun,
     '--assetsDir', (Join-Path $MinecraftHome 'assets'), '--assetIndex', $pickerVersion.assetIndex.id,
     '--uuid', '00000000000000000000000000000001', '--accessToken', '0', '--userType', 'legacy',
-    '--offlineDeveloperMode', '--width', '1280', '--height', '800'
+    '--offlineDeveloperMode', '--graphicsBackend', $Backend.ToUpperInvariant(), '--width', '1280', '--height', '800'
 )
+if ($WorldSource) {
+    $testWorld = Join-Path $pickerRun 'saves/profile-menu'
+    New-Item -ItemType Directory -Path $testWorld -Force | Out-Null
+    Get-ChildItem -LiteralPath $WorldSource -Force | Where-Object Name -ne 'session.lock' |
+        Copy-Item -Destination $testWorld -Recurse
+    $pickerArguments += @('--quickPlaySingleplayer', 'profile-menu')
+}
 $pickerArgsFile = Join-Path $pickerRoot 'client.args'
 $pickerArguments | ForEach-Object { '"' + $_.Replace('\', '/').Replace('"', '\"') + '"' } |
     Set-Content -LiteralPath $pickerArgsFile -Encoding utf8

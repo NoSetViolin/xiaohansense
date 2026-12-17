@@ -11,6 +11,8 @@ import meteordevelopment.meteorclient.gui.renderer.GuiDebugRenderer;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.renderer.UiThemeReveal;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorGuiTheme;
+import meteordevelopment.meteorclient.gui.themes.meteor.ModernWidgetStyle;
+import meteordevelopment.meteorclient.gui.themes.meteor.NeverloseUi;
 import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.widgets.WRoot;
@@ -43,6 +45,7 @@ import static meteordevelopment.meteorclient.utils.Utils.getWindowWidth;
 public abstract class WidgetScreen extends Screen {
     private static final GuiRenderer RENDERER = new GuiRenderer();
     private static final GuiDebugRenderer DEBUG_RENDERER = new GuiDebugRenderer();
+    private static WidgetScreen hiddenMenu;
 
     public Runnable taskAfterRender;
     protected Runnable enterAction;
@@ -57,12 +60,13 @@ public abstract class WidgetScreen extends Screen {
     private boolean onClose;
     private boolean debug;
 
-    private boolean closing;
+    private boolean closing, hiding;
     private final UiThemeReveal themeReveal = new UiThemeReveal();
 
     private double lastMouseX, lastMouseY;
 
     public double animProgress;
+    private double stackOpacity = 1;
 
     private List<Runnable> onClosed;
 
@@ -70,6 +74,33 @@ public abstract class WidgetScreen extends Screen {
 
     public GuiTheme getTheme() {
         return theme;
+    }
+
+    public WidgetScreen menuRoot() {
+        WidgetScreen root = this;
+        while (root.parent instanceof WidgetScreen previous) root = previous;
+        return root;
+    }
+
+    public void toggleHide() {
+        closing = false;
+        hiding = !hiding;
+        if (hiding) loopWidgets(root, WWidget::onMenuHidden);
+    }
+
+    public static boolean restoreMenu() {
+        WidgetScreen screen = hiddenMenu;
+        hiddenMenu = null;
+        if (screen == null || screen.menuRoot().parent != mc.gui.screen() || screen.theme != GuiThemes.get()) return false;
+
+        screen.hiding = false;
+        mc.gui.setScreen(screen);
+        if (mc.gui.screen() != screen) hiddenMenu = screen;
+        return true;
+    }
+
+    public static void forgetHiddenMenu() {
+        hiddenMenu = null;
     }
 
     public WidgetScreen(GuiTheme theme, String title) {
@@ -103,7 +134,11 @@ public abstract class WidgetScreen extends Screen {
     }
 
     public void toggleTheme(WWidget button) {
-        if (theme instanceof MeteorGuiTheme meteorTheme) themeReveal.request(meteorTheme, button);
+        toggleTheme(button.parent, button.x + button.width / 2, button.y + button.height / 2);
+    }
+
+    public void toggleTheme(WWidget panel, double x, double y) {
+        if (theme instanceof MeteorGuiTheme meteorTheme) themeReveal.request(meteorTheme, panel, x, y);
     }
 
     @Override
@@ -137,7 +172,7 @@ public abstract class WidgetScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent click, boolean doubled) {
-        if (locked) return false;
+        if (locked || hiding) return false;
 
         double mouseX = click.x();
         double mouseY = click.y();
@@ -293,13 +328,43 @@ public abstract class WidgetScreen extends Screen {
         mouseX *= s;
         mouseY *= s;
 
-        animProgress += (delta / 20 * 14) * (closing ? -1 : 1);
-        animProgress = Math.clamp(animProgress, 0, 1);
-
-        if (closing && (animProgress == 0 || parent != null)) {
-            closeInternal();
+        boolean overlay = rendersParent();
+        boolean animate = !ModernWidgetStyle.isModernScreen() || !(theme instanceof MeteorGuiTheme modern) || modern.uiAnimations.get();
+        double step = animate ? Math.max(0, delta / 20 * 14) : 1;
+        boolean returning = closing && parent != null && !overlay;
+        // Dismissing a modal keeps the parent visible. Hiding the menu fades the entire stack.
+        if (overlay) stackOpacity = Math.clamp(stackOpacity + (hiding ? -step : step), 0, 1);
+        if (returning) animProgress = 1;
+        else if (overlay && !closing) {
+            if (!hiding) animProgress = NeverloseUi.animate(theme, animProgress, 1, delta / 20);
+        } else {
+            animProgress = Math.clamp(animProgress + (closing || hiding ? -step : step), 0, 1);
         }
 
+        RENDERER.theme = theme;
+        try (var stack = RENDERER.fade(0, 0, getWindowWidth(), getWindowHeight(), stackOpacity)) {
+            if (overlay && parent instanceof WidgetScreen screen) {
+                screen.mouseMoved(-10000, -10000);
+                screen.renderCustom(graphics, -10000, -10000, delta);
+            }
+            renderWidgets(graphics, mouseX, mouseY, delta);
+        }
+        Utils.scaledProjection();
+        // The last frame still needs the current screen's materials, font and widget style.
+        if (closing && (animProgress == 0 || returning)) closeInternal();
+        runAfterRenderTasks();
+
+        if (hiding && (overlay ? stackOpacity : animProgress) == 0 && mc.gui.screen() == this) {
+            hiddenMenu = this;
+            mc.gui.setScreen(menuRoot().parent);
+            if (mc.gui.screen() == this) {
+                hiddenMenu = null;
+                hiding = false;
+            }
+        }
+    }
+
+    private void renderWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         GuiKeyEvents.canUseKeys = true;
 
         // Apply projection without scaling
@@ -310,24 +375,22 @@ public abstract class WidgetScreen extends Screen {
         RENDERER.theme = theme;
         theme.beforeRender();
 
-        RENDERER.begin(graphics, captureBackdrop());
-        RENDERER.setAlpha(animProgress);
-        root.render(RENDERER, mouseX, mouseY, delta / 20);
-        RENDERER.setAlpha(1);
-        RENDERER.end();
+        theme.textRenderer().setAlpha(RENDERER.getAlpha());
+        boolean tooltip;
+        try (var ignored = RENDERER.fade(0, 0, getWindowWidth(), getWindowHeight(), animProgress)) {
+            RENDERER.begin(graphics, captureBackdrop());
+            root.render(RENDERER, mouseX, mouseY, delta / 20);
+            RENDERER.end();
 
-        if (theme instanceof MeteorGuiTheme meteorTheme) themeReveal.render(meteorTheme, delta / 20, animProgress);
-        if (themeReveal.isActive()) RENDERER.tooltip = null;
-        boolean tooltip = !themeReveal.isActive() && RENDERER.renderTooltip(graphics, mouseX, mouseY, delta / 20);
+            if (theme instanceof MeteorGuiTheme meteorTheme) themeReveal.render(meteorTheme, delta / 20, RENDERER.getAlpha());
+            if (themeReveal.isActive()) RENDERER.tooltip = null;
+            tooltip = !themeReveal.isActive() && RENDERER.renderTooltip(graphics, mouseX, mouseY, delta / 20);
+        }
 
         if (debug) {
             DEBUG_RENDERER.render(root);
             if (tooltip) DEBUG_RENDERER.render(RENDERER.tooltipWidget);
         }
-
-        Utils.scaledProjection();
-
-        runAfterRenderTasks();
     }
 
     protected void runAfterRenderTasks() {
@@ -340,9 +403,13 @@ public abstract class WidgetScreen extends Screen {
     protected void onRenderBefore(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
     }
 
-    /** Modal screens can reuse the backdrop already captured by their underlying screen. */
+    /** A modal can fade out over its live parent and reuse the parent's scene blur. */
+    protected boolean rendersParent() {
+        return false;
+    }
+
     protected boolean captureBackdrop() {
-        return true;
+        return !rendersParent();
     }
 
     @Override
@@ -354,7 +421,7 @@ public abstract class WidgetScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (!locked || lockedAllowClose) {
+        if (!hiding && (!locked || lockedAllowClose)) {
             closing = true;
         }
     }
@@ -364,18 +431,22 @@ public abstract class WidgetScreen extends Screen {
         themeReveal.close();
         if (!closed || lockedAllowClose) {
             closed = true;
-            onClosed();
+            // Hiding keeps the whole widget tree alive, including uncommitted edits and selection.
+            boolean suspended = hiddenMenu == this;
+            if (!suspended) onClosed();
 
             Input.setCursorStyle(CursorTypes.ARROW);
 
-            loopWidgets(root, widget -> {
-                if (widget instanceof WTextBox textBox && textBox.isFocused()) textBox.setFocused(false);
-            });
+            if (!suspended) {
+                loopWidgets(root, widget -> {
+                    if (widget instanceof WTextBox textBox && textBox.isFocused()) textBox.setFocused(false);
+                });
+            }
 
             MeteorClient.EVENT_BUS.unsubscribe(this);
             GuiKeyEvents.canUseKeys = true;
 
-            if (onClosed != null) {
+            if (!suspended && onClosed != null) {
                 for (Runnable action : onClosed) action.run();
             }
 

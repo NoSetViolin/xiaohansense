@@ -64,6 +64,8 @@ public class UiShaderCheck {
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) throw new AssertionError("Incomplete target");
             glViewport(0, 0, SIZE, SIZE);
 
+            checkIcons();
+
             clear();
             draw(shape, 32, 32, 128, 96, new float[]{24, 24, 24, 24}, 0, 1, 0xffffffff, 0xffffffff);
             check("solid center", pixel(96, 80)[3], 255, 255);
@@ -94,6 +96,7 @@ public class UiShaderCheck {
             check("gradient red top", pixel(96, 40)[0], 225, 240);
             check("gradient blue bottom", pixel(96, 118)[2], 220, 240);
 
+            checkFade();
             ByteBuffer backdrop = BufferUtils.createByteBuffer(SIZE * SIZE * 4);
             for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++)
                 backdrop.put((byte) (y >= SIZE / 2 ? 255 : 0)).put((byte) 0).put((byte) (y < SIZE / 2 ? 255 : 0)).put((byte) 255);
@@ -232,6 +235,84 @@ public class UiShaderCheck {
         glDeleteShader(vs);
         glDeleteShader(fs);
         return program;
+    }
+
+    private static void checkIcons() throws Exception {
+        int icons = program("ui_icon.fsh");
+        glUniformBlockBinding(icons, glGetUniformBlockIndex(icons, "MeshData"), 0);
+        // Compare native pixel coverage to an 8x8 supersampled reference at fractional positions.
+        for (int id = 0; id <= 12; id++) {
+            for (int size : new int[]{16, 20, 24}) {
+                float angle = (id == 9 || id == 10) && size == 16 ? 0.47f : 0;
+                int side = size + 4;
+                ByteBuffer nativePixels = iconPixels(icons, id, size, angle, 1);
+                ByteBuffer reference = iconPixels(icons, id, size, angle, 8);
+                int ink = 0, partial = 0, error = 0;
+                for (int i = 0; i < side * side; i++) {
+                    int alpha = nativePixels.get(4 * i + 3) & 255;
+                    int sum = 0;
+                    for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+                        int index = (i / side * 8 + y) * side * 8 + i % side * 8 + x;
+                        sum += reference.get(4 * index + 3) & 255;
+                    }
+                    ink += alpha;
+                    if (alpha > 8 && alpha < 247) partial++;
+                    error += Math.abs(alpha - (sum + 32) / 64);
+                }
+                String label = "icon " + id + " at " + size + "px";
+                check(label + " ink coverage", ink / (size * size), 25, 150);
+                check(label + " antialiased edge", partial, size, size * size);
+                check(label + " total coverage error", error, 0, 3 * size * size);
+            }
+        }
+        clear();
+        draw(icons, 32, 32, 32, 32, new float[4], 7, 0, 0xffffffff, 0xffffffff);
+        check("unselected favorite stays hollow", pixel(48, 48)[3], 0, 0);
+        clear();
+        draw(icons, 32, 32, 32, 32, new float[4], 11, 0, 0x548aff80, 0xffffffff);
+        check("filled favorite tint", pixel(48, 48)[0], 84, 84);
+        check("filled favorite alpha", pixel(48, 48)[3], 128, 128);
+        glDeleteProgram(icons);
+    }
+
+    private static ByteBuffer iconPixels(int program, int id, int size, float angle, int scale) {
+        clear();
+        draw(program, 2.25f * scale, 2.5f * scale, size * scale, size * scale, new float[4],
+            id, angle, 0xffffffff, 0xffffffff);
+        int side = (size + 4) * scale;
+        ByteBuffer pixels = BufferUtils.createByteBuffer(side * side * 4);
+        glReadPixels(0, SIZE - side, side, side, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        return pixels;
+    }
+
+    private static void checkFade() throws Exception {
+        int fade = program("ui_fade.fsh");
+        glUniformBlockBinding(fade, glGetUniformBlockIndex(fade, "MeshData"), 0);
+        glUseProgram(fade);
+        glUniform1i(glGetUniformLocation(fade, "u_Texture"), 0);
+        // A 96x64 copy at the lower left of a larger allocation. Its alpha must not affect the blend.
+        ByteBuffer data = BufferUtils.createByteBuffer(128 * 128 * 4);
+        for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) {
+            data.put((byte) (y >= 32 && y < 64 ? 255 : 0)).put((byte) 0).put((byte) (x < 96 ? 200 : 0)).put((byte) 0);
+        }
+        int copy = texture(data.flip(), 128);
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        for (int step = 0; step <= 4; step++) {
+            glClearColor(0, 1, 0, 0.6f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            draw(fade, 67, 45, 96, 64, new float[4], 0, step / 4f, 0xffffffff, 0xffffffff);
+            int[] top = pixel(162, 45);
+            check("fade top row", top[0], (4 - step) * 255 / 4, (4 - step) * 255 / 4 + 1);
+            check("fade group opacity", top[1], step * 255 / 4, step * 255 / 4 + 1);
+            check("fade last column", top[2], (4 - step) * 50 - 1, (4 - step) * 50 + 1);
+            check("fade preserves target alpha", top[3], 153, 153);
+            check("fade bottom row", pixel(67, 108)[0], 0, 0);
+            check("fade does not sample the AA margin", pixel(163, 45)[1], 255, 255);
+        }
+        glDisable(GL_BLEND);
+        glDeleteTextures(copy);
+        glDeleteProgram(fade);
     }
 
     private static void checkBloom(int target) throws Exception {

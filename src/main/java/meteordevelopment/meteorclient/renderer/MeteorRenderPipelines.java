@@ -117,16 +117,20 @@ public abstract class MeteorRenderPipelines {
     );
 
     public static final RenderPipeline UI_SHAPE = uiShape("ui_shape");
+    public static final RenderPipeline UI_ICON = uiShape("ui_icon");
     public static final RenderPipeline UI_GLASS = uiShape("ui_glass");
+    public static final RenderPipeline UI_FADE = uiShape("ui_fade");
     public static final RenderPipeline UI_MATERIAL = uiShape("ui_material");
     public static final RenderPipeline UI_IMAGE = uiShape("ui_image");
     public static final RenderPipeline UI_REVEAL = uiShape("ui_reveal");
     public static final RenderPipeline UI_RGB_BORDER = uiShape("ui_rgb_border");
 
     private static RenderPipeline uiShape(String shader) {
-        BlendFunction blending = shader.equals("ui_rgb_border")
-            ? new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA)
-            : BlendFunction.TRANSLUCENT;
+        BlendFunction blending = switch (shader) {
+            case "ui_rgb_border" -> new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
+            case "ui_fade" -> new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ZERO, BlendFactor.ONE);
+            default -> BlendFunction.TRANSLUCENT;
+        };
         RenderPipeline.Builder builder = new ExtendedRenderPipelineBuilder(MESH_UNIFORMS)
             .withLocation(MeteorClient.identifier("pipeline/" + shader))
             .withVertexBinding(0, MeteorVertexFormats.UI_SHAPE).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
@@ -137,7 +141,7 @@ public abstract class MeteorRenderPipelines {
             .withCull(false);
         if (shader.equals("ui_rgb_border")) {
             builder.withBindGroupLayout(BindGroupLayout.builder().withUniform("BorderData", UniformType.UNIFORM_BUFFER).build());
-        } else if (!shader.equals("ui_shape")) {
+        } else if (!shader.equals("ui_shape") && !shader.equals("ui_icon")) {
             var uniforms = BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER);
             if (shader.equals("ui_image")) uniforms.withUniform("ImageData", UniformType.UNIFORM_BUFFER);
             if (shader.equals("ui_reveal")) uniforms.withUniform("RevealData", UniformType.UNIFORM_BUFFER);

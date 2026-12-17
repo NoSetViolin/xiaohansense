@@ -60,14 +60,24 @@ public class ColorPickerCheck implements ClientModInitializer {
                 theme=(MeteorGuiTheme)GuiThemes.get();
                 theme.modernLightMode.set(false);theme.uiSize.set(MeteorGuiTheme.UiSize.Default);
                 module=Modules.get().get(NightMode.class);
-                for(var group:module.settings.groups)group.sectionExpanded=true;
                 module.mode.set(NightMode.Mode.Aurora);
                 mc.gui.setScreen(new ModulesScreen(theme));
                 parent=new ModuleScreen(theme,module);mc.gui.setScreen(parent);
                 checkScrollRegression();
             }
-            case 1 -> { screenshot("details");openViaSetting(module.skyColor); }
-            case 2 -> {
+            case 1 -> {
+                var tabs=(WWidget)field(field(parent,"panel"),"tabs");
+                for(var tab:(List<?>)field(tabs,"tabs")){
+                    if(!"Aurora Sky".equals(field(tab,"name")))continue;
+                    double x=tabs.x+(double)field(tab,"left")+(double)field(tab,"width")/2;
+                    click(parent,x,tabs.y+tabs.height/2);
+                    release(parent,x,tabs.y+tabs.height/2);
+                    check(field(parent,"selectedGroup")==field(tab,"group"),"color group selected through the visible tab");
+                    break;
+                }
+            }
+            case 2 -> { screenshot("details");openViaSetting(module.skyColor); }
+            case 3 -> {
                 check(picker.parent==parent,"picker retains the module details instance");
                 check(ModernWidgetStyle.isModernScreen(),"picker inherits modern theme and scale");
                 checkBounds();screenshot("picker-dark");
@@ -89,43 +99,43 @@ public class ColorPickerCheck implements ClientModInitializer {
                 check(module.skyColor.get().r>=0&&module.skyColor.get().r<=255,"dragging beyond picker clamps channels");
                 theme.modernLightMode.set(true);theme.applyModernPalette();
             }
-            case 3 -> {
+            case 4 -> {
                 checkBounds();screenshot("picker-light");
                 theme.uiSize.set(MeteorGuiTheme.UiSize.Large);
             }
-            case 4 -> {
+            case 5 -> {
                 checkBounds();screenshot("picker-light-125");
                 theme.modernLightMode.set(false);theme.applyModernPalette();
                 org.lwjgl.sdl.SDLVideo.SDL_SetWindowSize(mc.getWindow().handle(),854,480);
             }
-            case 5 -> {
+            case 6 -> {
                 checkBounds();screenshot("picker-small-125");
                 previousFavorite=module.favorite;
                 WWidget button=(WWidget)field(field(parent,"panel"),"favorite");
                 click(picker,button.x+button.width/2,button.y+button.height/2);
                 release(picker,button.x+button.width/2,button.y+button.height/2);
             }
-            case 6 -> {
+            case 7 -> {
                 check(mc.gui.screen()==parent,"outside click returns to existing details");
                 check(module.favorite==previousFavorite,"outside click does not activate underlying favorite");
                 openViaSetting(module.auroraColor);
             }
-            case 7 -> {
+            case 8 -> {
                 checkBounds();screenshot("picker-aurora");
                 picker.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE,InputConstants.KEY_ESCAPE,0,false));
             }
-            case 8 -> {
+            case 9 -> {
                 check(mc.gui.screen()==parent,"Escape closes only the palette");
                 openViaSetting(module.auroraSecondary);
             }
-            case 9 -> {
+            case 10 -> {
                 var a=(WIntEdit)field(picker,"aItb");a.set(47);a.action.run();
                 check(module.auroraSecondary.get().a==47,"alpha field updates setting");
                 var rainbow=(WCheckbox)field(picker,"rainbow");rainbow.checked=true;rainbow.action.run();
                 check(module.auroraSecondary.get().rainbow,"rainbow toggle persists");
                 findButton(root(picker),"Done").action.run();
             }
-            case 10 -> {
+            case 11 -> {
                 check(mc.gui.screen()==parent,"Done returns to details");
                 screenshot("details-restored");
                 for(int i=0;i<10;i++){
@@ -137,13 +147,13 @@ public class ColorPickerCheck implements ClientModInitializer {
                 theme.uiAnimations.set(false);
                 openViaSetting(module.skyColor);
             }
-            case 11 -> {
+            case 12 -> {
                 checkBounds();screenshot("picker-effects-off");
                 findButton(root(picker),"×").action.run();
             }
-            case 12 -> {
+            case 13 -> {
                 check(mc.gui.screen()==parent,"close button restores details with effects/animations off");
-                Files.writeString(Path.of("color-picker.ok"),String.join("\n",results)+"\nPASS: "+checks+" UI assertions on Vulkan.\n");
+                Files.writeString(Path.of("color-picker.ok"),String.join("\n",results)+"\nPASS: "+checks+" UI assertions.\n");
                 mc.keyboardHandler.setClipboard(originalClipboard);
                 mc.stop();
             }
@@ -164,11 +174,10 @@ public class ColorPickerCheck implements ClientModInitializer {
     }
 
     private void openViaSetting(Setting<SettingColor> setting) throws Exception {
-        var quad=findColor(root(parent),setting.get());
-        if(quad==null)throw new AssertionError("Could not locate setting swatch "+setting.name);
-        for(var cell:((WContainer)quad.parent).cells)if(cell.widget() instanceof WButton button){
-            button.action.run();break;
-        }
+        var swatch=findColor(root(parent),setting);
+        if(swatch==null)throw new AssertionError("Could not locate setting swatch "+setting.name);
+        click(parent,swatch.x+swatch.width/2,swatch.y+swatch.height/2);
+        release(parent,swatch.x+swatch.width/2,swatch.y+swatch.height/2);
         picker=(ColorSettingScreen)Minecraft.getInstance().gui.screen();
     }
 
@@ -182,8 +191,8 @@ public class ColorPickerCheck implements ClientModInitializer {
         check(Double.isFinite((double)field(view,WView.class,"scroll")),"scroll state remains finite");
     }
 
-    private static WQuad findColor(WWidget node,SettingColor color){
-        if(node instanceof WQuad q&&q.color==color)return q;
+    private static WWidget findColor(WWidget node,Setting<SettingColor> color)throws Exception{
+        if(node.getClass().getSimpleName().equals("WSwatch")&&field(node,"setting")==color)return node;
         if(node instanceof WContainer c)for(var cell:c.cells){var found=findColor(cell.widget(),color);if(found!=null)return found;}
         return null;
     }

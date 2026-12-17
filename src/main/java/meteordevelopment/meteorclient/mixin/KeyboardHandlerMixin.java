@@ -11,9 +11,11 @@ import meteordevelopment.meteorclient.events.meteor.CharTypedEvent;
 import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.gui.GuiKeyEvents;
 import meteordevelopment.meteorclient.gui.WidgetScreen;
+import meteordevelopment.meteorclient.gui.screens.ModulesScreen;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
+import meteordevelopment.meteorclient.utils.misc.input.KeyBinds;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
@@ -35,6 +37,13 @@ public abstract class KeyboardHandlerMixin {
     public void onKey(long handle, int action, KeyEvent event, CallbackInfo ci) {
         int modifiers = event.modifiers();
         if (event.key() != InputConstants.UNKNOWN.getValue()) {
+            // Reserve the menu shortcut before text input and keybind capture can consume it.
+            if (MeteorClient.mc != null && KeyBinds.OPEN_GUI.matches(event) && (Utils.canCloseGui() || Utils.canOpenGui())) {
+                if (action == InputConstants.PRESS) MeteorClient.toggleGui();
+                ci.cancel();
+                return;
+            }
+
             // on Linux/X11 the modifier is not active when the key is pressed and still active when the key is released
             // https://github.com/glfw/glfw/issues/1630
             if (action == InputConstants.PRESS) {
@@ -47,10 +56,16 @@ public abstract class KeyboardHandlerMixin {
                 widgetScreen.keyRepeated(new KeyEvent(event.key(), event.keycode(), modifiers, event.repeat()));
             }
 
-            if (GuiKeyEvents.canUseKeys) {
+            // The key press precedes the text event that focuses search, sometimes by a frame.
+            boolean searchLetter = minecraft.gui.screen() instanceof ModulesScreen
+                && event.key() >= InputConstants.KEY_A && event.key() <= InputConstants.KEY_Z
+                && (modifiers & (InputConstants.MOD_CONTROL | InputConstants.MOD_ALT | InputConstants.MOD_SUPER)) == 0;
+            if (GuiKeyEvents.canUseKeys && !searchLetter) {
                 Input.setKeyState(event.key(), action != InputConstants.RELEASE);
                 if (MeteorClient.EVENT_BUS.post(KeyInputEvent.get(new KeyEvent(event.key(), event.keycode(), modifiers, event.repeat()), KeyAction.get(action))).isCancelled())
                     ci.cancel();
+            } else if (action == InputConstants.RELEASE) {
+                Input.setKeyState(event.key(), false);
             }
         }
     }

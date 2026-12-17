@@ -24,6 +24,11 @@ public abstract class WPressable extends WWidget {
     }
 
     @Override
+    public void onMenuHidden() {
+        pressed = false;
+    }
+
+    @Override
     public boolean onMouseReleased(MouseButtonEvent click) {
         if (pressed) {
             onPressed(click.button());

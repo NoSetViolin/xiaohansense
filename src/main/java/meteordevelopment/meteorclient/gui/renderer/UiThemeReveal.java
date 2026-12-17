@@ -22,11 +22,12 @@ public final class UiThemeReveal implements AutoCloseable {
     private static final double DURATION = 0.48;
     private static final UiShapeRenderer MASK = new UiShapeRenderer();
     private GpuTextureView snapshot;
-    private WWidget panel, button;
+    private WWidget panel, requestedPanel;
+    private double requestedX, requestedY;
     private boolean requested, active;
     private double x, y, width, height, centerX, centerY, maxRadius, elapsed;
 
-    public void request(MeteorGuiTheme theme, WWidget source) {
+    public void request(MeteorGuiTheme theme, WWidget sourcePanel, double sourceX, double sourceY) {
         if (!theme.uiAnimations.get()) {
             close();
             toggle(theme);
@@ -34,7 +35,9 @@ public final class UiThemeReveal implements AutoCloseable {
         }
         // A second click before the next frame cancels the pending toggle.
         requested = !requested;
-        button = source;
+        requestedPanel = sourcePanel;
+        requestedX = sourceX;
+        requestedY = sourceY;
     }
 
     public boolean isActive() {
@@ -65,14 +68,14 @@ public final class UiThemeReveal implements AutoCloseable {
         }
         if (!requested) return;
         requested = false;
-        if (button == null || button.parent == null) return;
-        panel = button.parent;
+        if (requestedPanel == null) return;
+        panel = requestedPanel;
         x = panel.x;
         y = panel.y;
         width = panel.width;
         height = panel.height;
-        centerX = button.x + button.width / 2 - x;
-        centerY = button.y + button.height / 2 - y;
+        centerX = requestedX - x;
+        centerY = requestedY - y;
         maxRadius = Math.hypot(Math.max(centerX, width - centerX), Math.max(centerY, height - centerY)) + 2;
 
         // Called after the menu and any previous reveal have been submitted.
@@ -120,6 +123,6 @@ public final class UiThemeReveal implements AutoCloseable {
         releaseSnapshot();
         requested = false;
         panel = null;
-        button = null;
+        requestedPanel = null;
     }
 }

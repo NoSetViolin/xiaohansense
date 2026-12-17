@@ -19,12 +19,14 @@ import meteordevelopment.meteorclient.gui.renderer.packer.TexturePacker;
 import meteordevelopment.meteorclient.gui.renderer.packer.TextureRegion;
 import meteordevelopment.meteorclient.gui.themes.meteor.ModernWidgetStyle;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorGuiTheme;
+import meteordevelopment.meteorclient.gui.themes.meteor.ModuleDetailIcon;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.renderer.Texture;
 import meteordevelopment.meteorclient.utils.PostInit;
 import meteordevelopment.meteorclient.utils.misc.Pool;
+import meteordevelopment.meteorclient.utils.render.MeteorMcGuiRenderer;
 import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -50,6 +52,7 @@ public class GuiRenderer {
     public static GuiTexture FAVORITE_NO, FAVORITE_YES;
     public static GuiTexture COPY, PASTE;
     public static GuiTexture BRAND_LOGO, STATUS_LOGO;
+    public static GuiTexture MENU_SCALE, STYLE, CHEVRON, SUN, CHECK;
     public static final GuiTexture[] STATUS_ICONS = new GuiTexture[6];
 
     public GuiTheme theme;
@@ -57,7 +60,7 @@ public class GuiRenderer {
     private final Renderer2D r = new Renderer2D(false);
     private final Renderer2D rTex = new Renderer2D(true);
     private final UiShapeRenderer shapes = new UiShapeRenderer();
-    private enum Batch { Color, Line, Texture, Shape, Glass, Material, Image, Text }
+    private enum Batch { Color, Line, Texture, Shape, Icon, Glass, Material, Image, Text }
     private Batch batch;
     private GpuTextureView batchTexture;
     private GpuSampler batchSampler;
@@ -97,12 +100,18 @@ public class GuiRenderer {
         COPY = addTexture(MeteorClient.identifier("textures/icons/gui/copy.png"));
         PASTE = addTexture(MeteorClient.identifier("textures/icons/gui/paste.png"));
         BRAND_LOGO = addTexture(MeteorClient.identifier("textures/icons/gui/xiaohsense.jpg"));
+        MENU_SCALE = addTexture(MeteorClient.identifier("textures/icons/gui/menu_scale.png"));
+        STYLE = addTexture(MeteorClient.identifier("textures/icons/gui/style.png"));
+        CHEVRON = addTexture(MeteorClient.identifier("textures/icons/gui/chevron.png"));
+        SUN = addTexture(MeteorClient.identifier("textures/icons/gui/sun.png"));
+        CHECK = addTexture(MeteorClient.identifier("textures/icons/gui/check.png"));
         STATUS_LOGO = addTexture(MeteorClient.identifier("textures/icons/status/xh.png"));
         String[] statusIcons = {"user", "fps", "server", "version", "ping", "tps"};
         for (int i = 0; i < statusIcons.length; i++) {
             STATUS_ICONS[i] = addTexture(MeteorClient.identifier("textures/icons/status/" + statusIcons[i] + ".png"));
         }
 
+        ModuleDetailIcon.init();
         TEXTURE = TEXTURE_PACKER.pack();
     }
 
@@ -137,6 +146,7 @@ public class GuiRenderer {
 
         graphics.pose().popMatrix();
         graphics.nextStratum();
+        if (graphics instanceof MeteorMcGuiRenderer.WidgetGraphics widgets) widgets.submit();
     }
 
     public void beginRender() {
@@ -156,8 +166,7 @@ public class GuiRenderer {
 
     private void selectBatch(Batch next, GpuTextureView texture, GpuSampler sampler) {
         if (batch != null && (batch != next || batchTexture != texture || batchSampler != sampler)) {
-            endRender(scissorStack.top());
-            beginRender();
+            flush();
         }
         batch = next;
         batchTexture = texture;
@@ -166,6 +175,23 @@ public class GuiRenderer {
 
     public void endRender() {
         endRender(null);
+    }
+
+    private void flush() {
+        if (!building || batch == null) return;
+        endRender(scissorStack.isEmpty() ? null : scissorStack.top());
+        beginRender();
+    }
+
+    void flushLayer() {
+        if (!building) return;
+        flush();
+        if (graphics instanceof MeteorMcGuiRenderer.WidgetGraphics widgets) widgets.submit();
+    }
+
+    /** Bounds include any shadows and children drawn before closing the scope. */
+    public UiFade fade(double x, double y, double width, double height, double opacity) {
+        return UiFade.begin(this, x, y, width, height, opacity);
     }
 
     public void endRender(Scissor scissor) {
@@ -180,8 +206,9 @@ public class GuiRenderer {
         boolean externalTexture = batch == Batch.Texture && batchTexture != null;
         if (batch == Batch.Texture) rTex.render("u_Texture", externalTexture ? batchTexture : TEXTURE.getTextureView(),
             externalTexture ? batchSampler : TEXTURE.getSampler());
+        if (batch == Batch.Icon) shapes.renderIcons();
         if (batch == Batch.Shape || batch == Batch.Glass || batch == Batch.Material || batch == Batch.Image) {
-            shapes.render(batchTexture, imageRegion, batch == Batch.Material);
+            shapes.render(batchTexture, imageRegion, batch == Batch.Material, batchSampler);
         }
 
         if (!texts.isEmpty()) {
@@ -230,8 +257,11 @@ public class GuiRenderer {
     }
 
     public boolean renderTooltip(GuiGraphicsExtractor graphics, double mouseX, double mouseY, double delta) {
-        tooltipAnimProgress += (tooltip != null ? 1 : -1) * delta * 14;
-        tooltipAnimProgress = Math.clamp(tooltipAnimProgress, 0, 1);
+        if (theme instanceof MeteorGuiTheme modern && !modern.uiAnimations.get()) {
+            tooltipAnimProgress = tooltip == null ? 0 : 1;
+        } else {
+            tooltipAnimProgress = Math.clamp(tooltipAnimProgress + (tooltip != null ? 1 : -1) * delta * 14, 0, 1);
+        }
 
         boolean toReturn = false;
 
@@ -239,6 +269,7 @@ public class GuiRenderer {
             if (tooltip != null && !tooltip.equals(lastTooltip)) {
                 tooltipWidget = theme.tooltip(tooltip);
                 tooltipWidget.init();
+                tooltipWidget.calculateSize();
             }
 
             double deltaX = -tooltipWidget.x + mouseX + 12;
@@ -251,13 +282,11 @@ public class GuiRenderer {
 
             tooltipWidget.move(deltaX, deltaY);
 
-            setAlpha(tooltipAnimProgress);
-
-            begin(graphics, false);
-            tooltipWidget.render(this, mouseX, mouseY, delta);
-            end();
-
-            setAlpha(1);
+            try (var ignored = fade(tooltipWidget.x, tooltipWidget.y, tooltipWidget.width, tooltipWidget.height, tooltipAnimProgress)) {
+                begin(graphics, false);
+                tooltipWidget.render(this, mouseX, mouseY, delta);
+                end();
+            }
 
             lastTooltip = tooltip;
             toReturn = true;
@@ -267,13 +296,14 @@ public class GuiRenderer {
         return toReturn;
     }
 
+    public double getAlpha() {
+        return alpha;
+    }
+
     public void setAlpha(double a) {
         a = Double.isFinite(a) ? Math.clamp(a, 0, 1) : 1;
         // Pending text must use the alpha of the batch that queued it.
-        if (building && a != alpha) {
-            endRender(scissorStack.top());
-            beginRender();
-        }
+        if (a != alpha) flush();
         alpha = a;
         r.setAlpha(a);
         rTex.setAlpha(a);
@@ -309,8 +339,30 @@ public class GuiRenderer {
         r.line(x1, y1, x2, y2, color);
     }
 
+    /** Stable identifiers for the distance functions in ui_icon.fsh. */
+    public enum Icon {
+        SWORDS(0), PERSON(1), SEND(2), EYE(3), GLOBE(4), SLIDERS(5), GRID(6), STAR(7),
+        SEARCH(8), SUN(9), MOON(10), STAR_FILLED(11), BACK(12);
+
+        private final int id;
+
+        Icon(int id) { this.id = id; }
+    }
+
+    public void icon(double x, double y, double size, Icon icon, Color color) {
+        icon(x, y, size, 0, icon, color);
+    }
+
+    public void icon(double x, double y, double size, double rotation, Icon icon, Color color) {
+        if (size <= 0 || !Double.isFinite(x + y + size + rotation) || color.a == 0) return;
+        selectBatch(Batch.Icon);
+        shapes.icon(x, y, size, icon.id, Math.toRadians(rotation), color);
+    }
+
     public void fill(WWidget widget, Color color) {
-        graphics.fill((int) widget.x, (int) widget.y, (int) (widget.x + widget.width), (int) (widget.y + widget.height), color.getPacked());
+        if (alpha <= 0) return;
+        int argb = Color.fromRGBA(color.r, color.g, color.b, (int) (color.a * alpha));
+        graphics.fill((int) widget.x, (int) widget.y, (int) (widget.x + widget.width), (int) (widget.y + widget.height), argb);
     }
 
     public void quad(double x, double y, double width, double height, GuiTexture texture, Color color) {
@@ -389,12 +441,14 @@ public class GuiRenderer {
     }
 
     public void roundedImage(double x, double y, double width, double height, double radius, GuiTexture texture, Color tint) {
-        if (batch == Batch.Image) {
-            endRender(scissorStack.top());
-            beginRender();
-        }
-        selectBatch(Batch.Image, TEXTURE.getTextureView(), TEXTURE.getSampler());
-        imageRegion = texture.get(width, height);
+        roundedImage(x, y, width, height, radius, TEXTURE.getTextureView(), texture.get(width, height), FilterMode.LINEAR, tint);
+    }
+
+    public void roundedImage(double x, double y, double width, double height, double radius, GpuTextureView texture,
+                             TextureRegion region, FilterMode filter, Color tint) {
+        if (batch == Batch.Image) flush();
+        selectBatch(Batch.Image, texture, RenderSystem.getSamplerCache().getClampToEdge(filter));
+        imageRegion = region;
         shapes.rectangle(x, y, width, height, radius, radius, radius, radius, 0, 1, tint, tint);
     }
 
@@ -436,10 +490,7 @@ public class GuiRenderer {
 
     public void textScaled(String text, double x, double y, Color color, double size) {
         if (size <= 0 || !Double.isFinite(size)) return;
-        if (batch == Batch.Text && textSize != size) {
-            endRender(scissorStack.top());
-            beginRender();
-        }
+        if (batch == Batch.Text && textSize != size) flush();
         selectBatch(Batch.Text);
         textSize = size;
         texts.add(getOp(textPool, x, y, color).set(text, theme.textRenderer(), false));
@@ -461,6 +512,7 @@ public class GuiRenderer {
     }
 
     public void item(ItemStack itemStack, int x, int y, float scale, boolean overlay) {
+        if (alpha <= 0) return;
         RenderUtils.drawItem(graphics, itemStack, x, y, scale, overlay, null, false);
     }
 

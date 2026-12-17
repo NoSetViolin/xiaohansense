@@ -8,11 +8,13 @@ package meteordevelopment.meteorclient.gui.themes.meteor.widgets.input;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorGuiTheme;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorWidget;
+import meteordevelopment.meteorclient.gui.themes.meteor.ModuleDetailStyle;
 import meteordevelopment.meteorclient.gui.themes.meteor.widgets.WMeteorLabel;
 import meteordevelopment.meteorclient.gui.utils.CharFilter;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
 import meteordevelopment.meteorclient.gui.widgets.containers.WVerticalList;
+import meteordevelopment.meteorclient.gui.widgets.input.WNumberEdit;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 
@@ -116,6 +118,21 @@ public class WMeteorTextBox extends WTextBox implements MeteorWidget {
 
     @Override
     protected void onRender(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
+        if (!focused && parent instanceof WNumberEdit edit && edit.isStacked()) {
+            String value = text;
+            int point = value.indexOf('.');
+            if (point >= 0) {
+                int end = value.length();
+                while (end > point + 3 && value.charAt(end - 1) == '0') end--;
+                value = value.substring(0, end);
+            }
+            double w = theme.textWidth(value);
+            double size = Math.min(0.88, width / Math.max(w, 1));
+            ModuleDetailStyle.label(renderer, value, x + width - w * size, y + height / 2, ModuleDetailStyle.accent(theme), size);
+            if (mouseOver) renderer.quad(x + width - w * size, y + height - theme.scale(4), w * size, 1, ModuleDetailStyle.accent(theme));
+            return;
+        }
+
         if (cursorTimer >= 1) {
             cursorVisible = !cursorVisible;
             cursorTimer = 0;
@@ -153,9 +170,9 @@ public class WMeteorTextBox extends WTextBox implements MeteorWidget {
         animProgress = Math.clamp(animProgress, 0, 1);
 
         if ((focused && cursorVisible) || animProgress > 0) {
-            renderer.setAlpha(animProgress);
-            renderer.quad(x + pad + getTextWidth(cursor) - overflowWidth, y + pad, theme.scale(1), theme.textHeight(), theme.textColor.get());
-            renderer.setAlpha(1);
+            Color text = theme.textColor.get();
+            renderer.quad(x + pad + getTextWidth(cursor) - overflowWidth, y + pad, theme.scale(1), theme.textHeight(),
+                new Color(text.r, text.g, text.b, (int) (text.a * animProgress)));
         }
 
         renderer.scissorEnd();

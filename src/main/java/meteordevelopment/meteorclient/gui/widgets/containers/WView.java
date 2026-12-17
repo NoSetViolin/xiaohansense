@@ -24,6 +24,12 @@ public abstract class WView extends WVerticalList {
     private double targetScroll;
     private boolean moveAfterPositionWidgets;
 
+    /** Start a different page at the top. Ordinary relayouts preserve the current offset. */
+    public void resetScroll() {
+        scroll = targetScroll = 0;
+        invalidate();
+    }
+
     protected boolean handleMouseOver;
 
     @Override
@@ -79,6 +85,11 @@ public abstract class WView extends WVerticalList {
         }
 
         return false;
+    }
+
+    @Override
+    public void onMenuHidden() {
+        setFocused(false);
     }
 
     @Override

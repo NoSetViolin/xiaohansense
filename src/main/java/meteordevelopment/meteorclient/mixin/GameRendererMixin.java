@@ -16,6 +16,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.MixinPlugin;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.render.RenderAfterWorldEvent;
+import meteordevelopment.meteorclient.gui.renderer.UiFade;
 import meteordevelopment.meteorclient.renderer.MeteorRenderPipelines;
 import meteordevelopment.meteorclient.renderer.NightModeRenderer;
 import meteordevelopment.meteorclient.renderer.NightHandRenderer;
@@ -170,6 +171,7 @@ public abstract class GameRendererMixin {
 
     @Inject(method = {"close", "resetData", "onResourceManagerReload"}, at = @At("HEAD"))
     private void meteor$resetNightMode(CallbackInfo ci) {
+        UiFade.clear();
         nightModeRenderer.close();
         nightHandRenderer.close();
         NightAtmosphere.reset();

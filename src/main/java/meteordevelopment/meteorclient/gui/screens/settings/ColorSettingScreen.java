@@ -62,6 +62,7 @@ public class ColorSettingScreen extends WidgetScreen {
         super(theme, "Select Color");
 
         this.setting = setting;
+        animProgress = 0;
     }
 
     @Override
@@ -82,18 +83,12 @@ public class ColorSettingScreen extends WidgetScreen {
             invalidate();
             if (parent instanceof WidgetScreen screen) screen.invalidate();
         }
-        // Finish the underlying screen's batch before drawing the modal. It supplies the
-        // same scene backdrop; no repeated blur and no input is forwarded to that screen.
-        if (parent instanceof WidgetScreen screen) {
-            screen.mouseMoved(-10000, -10000);
-            screen.renderCustom(graphics, -10000, -10000, delta);
-        }
         super.renderCustom(graphics, mouseX, mouseY, delta);
     }
 
     @Override
-    protected boolean captureBackdrop() {
-        return !(parent instanceof WidgetScreen);
+    protected boolean rendersParent() {
+        return parent instanceof WidgetScreen;
     }
 
     @Override
@@ -230,7 +225,6 @@ public class ColorSettingScreen extends WidgetScreen {
     private final class WColorPanel extends WContainer {
         private WButton close;
         private WThemeModeButton mode;
-        private double appear;
 
         @Override public void init() {
             content = add(theme.view()).widget();
@@ -270,14 +264,13 @@ public class ColorSettingScreen extends WidgetScreen {
         }
 
         @Override protected void onRender(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
-            appear = NeverloseUi.animate(theme, appear, 1, delta);
             var menu = MenuWindowPosition.place(theme.scale(NeverloseUi.DESIGN_WIDTH), theme.scale(NeverloseUi.DESIGN_HEIGHT));
             renderer.roundedQuad(menu.x(), menu.y(), theme.scale(NeverloseUi.DESIGN_WIDTH), theme.scale(NeverloseUi.DESIGN_HEIGHT),
-                theme.scale(12), new Color(0, 0, 0, (int) (70 * appear)));
+                theme.scale(12), new Color(0, 0, 0, 70));
             if (NeverloseUi.effects(theme)) renderer.windowShadow(x, y + theme.scale(4), width, height, theme.scale(18),
-                theme.scale(16), new Color(0, 0, 0, (int) (110 * appear)));
+                theme.scale(16), new Color(0, 0, 0, 110));
             NeverloseUi.glass(renderer, theme, x, y, width, height, theme.scale(18),
-                NeverloseUi.cardSurface(theme), NeverloseUi.border(theme), appear);
+                NeverloseUi.cardSurface(theme), NeverloseUi.border(theme), 1);
             renderer.textScaled("Color", x + theme.scale(20), y + theme.scale(15), NeverloseUi.text(theme), 1.2);
             renderer.textScaled(NeverloseUi.fit(theme, setting.title, width - theme.scale(150), .8),
                 x + theme.scale(20), y + theme.scale(40), NeverloseUi.muted(theme), .8);
@@ -460,6 +453,12 @@ public class ColorSettingScreen extends WidgetScreen {
             }
 
             return false;
+        }
+
+        @Override
+        public void onMenuHidden() {
+            dragging = false;
+            setFocused(false);
         }
 
         @Override
@@ -719,6 +718,12 @@ public class ColorSettingScreen extends WidgetScreen {
             }
 
             return false;
+        }
+
+        @Override
+        public void onMenuHidden() {
+            dragging = false;
+            setFocused(false);
         }
 
         @Override

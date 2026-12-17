@@ -6,18 +6,18 @@
 package meteordevelopment.meteorclient.gui.screens;
 
 import meteordevelopment.meteorclient.gui.GuiTheme;
-import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.gui.renderer.MenuWindowPosition;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.gui.tabs.Tabs;
 import meteordevelopment.meteorclient.gui.themes.meteor.NeverloseUi;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorGuiTheme;
+import meteordevelopment.meteorclient.gui.themes.meteor.widgets.WProfileMenu;
 import meteordevelopment.meteorclient.gui.themes.meteor.widgets.input.WMeteorTextBox;
 import meteordevelopment.meteorclient.gui.themes.meteor.widgets.pressable.WThemeModeButton;
+import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
-import meteordevelopment.meteorclient.gui.widgets.input.WDropdown;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPressable;
 import meteordevelopment.meteorclient.systems.config.Config;
 import meteordevelopment.meteorclient.systems.modules.Category;
@@ -26,6 +26,7 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.apache.commons.lang3.SystemUtils;
@@ -70,11 +71,21 @@ public class ModulesScreen extends TabScreen {
         boolean control = SystemUtils.IS_OS_MAC
             ? Input.modsMatch(value.modifiers(), MOD_SUPER)
             : Input.modsMatch(value.modifiers(), MOD_CONTROL);
-        if (control && value.key() == KEY_F && panel != null) {
+        if (control && value.key() == KEY_F && panel != null && !panel.profile.isOpen()) {
             panel.focusSearch();
             return true;
         }
         return super.keyPressed(value);
+    }
+
+    @Override
+    public boolean charTyped(@NonNull CharacterEvent input) {
+        int c = input.codepoint();
+        if (!locked && panel != null && !panel.profile.isOpen() && !panel.search.isFocused()
+            && (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z')) {
+            panel.focusSearch();
+        }
+        return super.charTyped(input);
     }
 
     @Override
@@ -94,8 +105,8 @@ public class ModulesScreen extends TabScreen {
         private NavigationItem selectedBeforeSearch;
         private WTextBox search;
         private WThemeModeButton mode;
-        private WDropdown<MeteorGuiTheme.UiSize> uiSize;
         private WModuleGrid moduleGrid;
+        private WProfileMenu profile;
         private int modulePage;
         private int pageCount = 1;
         private List<Module> visibleModules = List.of();
@@ -117,20 +128,18 @@ public class ModulesScreen extends TabScreen {
             if (search instanceof WMeteorTextBox textBox) textBox.pill = true;
             search.action = this::onSearchChanged;
             mode = add(new WThemeModeButton()).widget();
-            if (theme instanceof MeteorGuiTheme meteorTheme) {
-                uiSize = add(theme.dropdown(meteorTheme.uiSize.get())).widget();
-                uiSize.tooltip = meteorTheme.uiSize.description;
-                uiSize.action = () -> {
-                    meteorTheme.uiSize.set(uiSize.get());
-                    GuiThemes.save();
-                };
-            }
 
             for (NavigationItem item : navigation) tabs.add(add(new WNavigationTab(item)).widget());
 
             moduleGrid = add(new WModuleGrid()).widget();
+            profile = add(new WProfileMenu("Local profile")).widget();
             refreshModules();
             ModulesScreen.this.taskAfterRender = this::refreshModules;
+        }
+
+        @Override
+        protected boolean propagateEvents(WWidget widget) {
+            return widget == profile || !profile.isOpen();
         }
 
         private void buildNavigation() {
@@ -234,18 +243,12 @@ public class ModulesScreen extends TabScreen {
         }
 
         private void focusSearch() {
-            search.setFocused(true);
             search.setCursorMax();
+            search.setFocused(true);
         }
 
         private double s(double value) {
             return NeverloseUi.s(theme, value);
-        }
-
-        @Override
-        public void calculateSize() {
-            if (uiSize != null && theme instanceof MeteorGuiTheme meteorTheme) uiSize.set(meteorTheme.uiSize.get());
-            super.calculateSize();
         }
 
         @Override
@@ -268,12 +271,6 @@ public class ModulesScreen extends TabScreen {
             mode.y = y + s(29);
             mode.width = s(34);
             mode.height = s(34);
-            if (uiSize != null) {
-                uiSize.x = x + s(490);
-                uiSize.y = y + s(537);
-                uiSize.width = s(92);
-                uiSize.height = s(30);
-            }
 
             double tabY = y + s(114);
             int libraryIndex = 0;
@@ -297,25 +294,24 @@ public class ModulesScreen extends TabScreen {
             NeverloseUi.window(renderer, theme, x, y, width, height);
             renderer.quad(x + s(192), y, s(1), height, NeverloseUi.separator(theme));
             renderer.quad(x + s(216), y + s(94), width - s(240), s(1), NeverloseUi.separator(theme));
-            renderer.quad(x + s(20), y + s(518), s(152), s(1), NeverloseUi.separator(theme));
 
             NeverloseUi.brand(renderer, theme, x, y);
             renderer.textScaled("CATEGORIES", x + s(24), y + s(96), NeverloseUi.muted(theme), 0.68);
             renderer.textScaled("LIBRARY", x + s(24), y + s(401), NeverloseUi.muted(theme), 0.68);
 
-            NeverloseUi.profile(renderer, theme, x, y, "Local profile");
-
             renderer.textScaled(NeverloseUi.fit(theme, selected.title, s(206), 1.5), x + s(216), y + s(24), NeverloseUi.text(theme), 1.5);
             int active = 0;
             for (Module module : visibleModules) if (module.isActive()) active++;
             renderer.textScaled(visibleModules.size() + " modules  /  " + active + " enabled", x + s(216), y + s(58), NeverloseUi.muted(theme), 0.78);
+
+            double footerY = y + s(550), footerScale = 0.72;
+            double left = moduleGrid.x, right = left + moduleGrid.width;
+            Color muted = NeverloseUi.muted(theme);
             String pageLabel = (pageCount > 1 ? "Scroll to change page   " : "") + (modulePage + 1) + " / " + pageCount;
-            renderer.textScaled(pageLabel, x + s(511) - theme.textWidth(pageLabel) * 0.78 / 2,
-                y + s(519) - theme.textHeight() * 0.78 / 2, NeverloseUi.muted(theme), 0.78);
-            renderer.textScaled("Left click to toggle", x + s(216), y + s(550), NeverloseUi.muted(theme), 0.72);
-            if (uiSize != null) renderer.textScaled("UI 大小", x + s(428), y + s(548), NeverloseUi.muted(theme), 0.78);
             String hint = "Right click to configure";
-            renderer.textScaled(hint, x + s(806) - theme.textWidth(hint) * 0.72, y + s(550), NeverloseUi.muted(theme), 0.72);
+            renderer.textScaled("Left click to toggle", left, footerY, muted, footerScale);
+            renderer.textScaled(pageLabel, (left + right - theme.textWidth(pageLabel) * footerScale) / 2, footerY, muted, footerScale);
+            renderer.textScaled(hint, right - theme.textWidth(hint) * footerScale, footerY, muted, footerScale);
         }
 
         @Override
@@ -328,6 +324,11 @@ public class ModulesScreen extends TabScreen {
                 return true;
             }
             return false;
+        }
+
+        @Override
+        public void onMenuHidden() {
+            dragging = false;
         }
 
         @Override
@@ -381,7 +382,7 @@ public class ModulesScreen extends TabScreen {
                     NeverloseUi.glass(renderer, theme, x, y, width, height, s(8), fill, Math.max(selection, hover));
                 }
                 NeverloseUi.icon(renderer, item.title, x + s(12), y + height / 2 - s(8), s(16),
-                    NeverloseUi.mix(NeverloseUi.muted(theme), NeverloseUi.text(theme), selection));
+                    NeverloseUi.mix(NeverloseUi.muted(theme), NeverloseUi.accent(theme), selection));
             }
 
             private void renderLabel(GuiRenderer renderer) {

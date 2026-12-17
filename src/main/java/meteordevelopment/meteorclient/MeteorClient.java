@@ -7,7 +7,8 @@ package meteordevelopment.meteorclient;
 
 import meteordevelopment.meteorclient.addons.AddonManager;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
-import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
+import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
+import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.gui.GuiThemes;
@@ -156,10 +157,13 @@ public class MeteorClient implements ClientModInitializer {
     }
 
     @EventHandler
-    private void onKey(KeyInputEvent event) {
-        if (event.action == KeyAction.Press && KeyBinds.OPEN_GUI.matches(event.input)) {
-            toggleGui();
-        }
+    private void onGameJoined(GameJoinedEvent event) {
+        WidgetScreen.forgetHiddenMenu();
+    }
+
+    @EventHandler
+    private void onGameLeft(GameLeftEvent event) {
+        WidgetScreen.forgetHiddenMenu();
     }
 
     @EventHandler
@@ -169,9 +173,9 @@ public class MeteorClient implements ClientModInitializer {
         }
     }
 
-    private void toggleGui() {
-        if (Utils.canCloseGui()) mc.gui.screen().onClose();
-        else if (Utils.canOpenGui()) Tabs.get().getFirst().openScreen(GuiThemes.get());
+    public static void toggleGui() {
+        if (Utils.canCloseGui()) ((WidgetScreen) mc.gui.screen()).toggleHide();
+        else if (Utils.canOpenGui() && !WidgetScreen.restoreMenu()) Tabs.get().getFirst().openScreen(GuiThemes.get());
     }
 
     // Hide HUD

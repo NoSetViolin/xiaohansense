@@ -45,7 +45,8 @@ public class WMeteorCheckbox extends WCheckbox implements MeteorWidget {
         if (isModuleDetails()) {
             double knob = theme.scale(14);
             double inset = (height - knob) / 2;
-            renderPill(renderer, x, y, width, height, checked ? theme.checkboxColor.get() : theme.sliderRight.get());
+            renderPill(renderer, x, y, width, height, theme.sliderRight.get());
+            if (checked) renderer.roundedQuad(x, y, width, height, height / 2, theme.menuAccent.get());
             NeverloseUi.glass(renderer, theme, x + inset + (width - knob - inset * 2) * animProgress, y + inset, knob, knob,
                 knob / 2, new Color(255, 255, 255, 230));
             return;

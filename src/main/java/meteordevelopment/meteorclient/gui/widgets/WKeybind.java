@@ -65,13 +65,22 @@ public class WKeybind extends WHorizontalList {
         reset();
     }
 
+    @Override
+    public void onMenuHidden() {
+        if (listening) stopListening();
+    }
+
     public void reset() {
+        stopListening();
+        if (action != null) action.run();
+    }
+
+    private void stopListening() {
         listening = false;
         refreshLabel();
         if (Modules.get().isBinding()) {
             Modules.get().setModuleToBind(null);
         }
-        if (action != null) action.run();
     }
 
     private void refreshLabel() {

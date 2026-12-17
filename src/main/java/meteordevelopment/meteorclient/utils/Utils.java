@@ -12,6 +12,8 @@ import com.mojang.serialization.DataResult;
 import it.unimi.dsi.fastutil.objects.*;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.gui.WidgetScreen;
+import meteordevelopment.meteorclient.gui.screens.ModuleScreen;
 import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.mixin.*;
 import meteordevelopment.meteorclient.mixininterface.IMinecraft;
@@ -470,7 +472,9 @@ public class Utils {
     }
 
     public static boolean canCloseGui() {
-        return mc.gui.screen() instanceof TabScreen;
+        if (!(mc.gui.screen() instanceof WidgetScreen screen)) return false;
+        WidgetScreen root = screen.menuRoot();
+        return root instanceof TabScreen || root instanceof ModuleScreen;
     }
 
     public static int random(int min, int max) {

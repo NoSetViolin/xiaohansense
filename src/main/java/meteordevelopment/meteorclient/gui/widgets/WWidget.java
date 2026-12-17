@@ -98,6 +98,10 @@ public abstract class WWidget implements BaseWidget {
 
     // Events
 
+    /** Cancel transient input that may be released while the menu is hidden. */
+    public void onMenuHidden() {
+    }
+
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         return onMouseClicked(click, doubled);
     }

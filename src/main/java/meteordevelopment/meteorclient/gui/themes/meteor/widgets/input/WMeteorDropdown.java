@@ -8,6 +8,8 @@ package meteordevelopment.meteorclient.gui.themes.meteor.widgets.input;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorGuiTheme;
 import meteordevelopment.meteorclient.gui.themes.meteor.MeteorWidget;
+import meteordevelopment.meteorclient.gui.themes.meteor.ModuleDetailStyle;
+import meteordevelopment.meteorclient.gui.themes.meteor.NeverloseUi;
 import meteordevelopment.meteorclient.gui.widgets.input.WDropdown;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 
@@ -58,34 +60,34 @@ public class WMeteorDropdown<T> extends WDropdown<T> implements MeteorWidget {
     protected void onRender(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
         MeteorGuiTheme theme = theme();
         double pad = pad();
-        boolean material = isModuleDetails();
         double s = theme.textHeight();
-
-        renderBackground(renderer, this, pressed, mouseOver);
-
         String text = get().toString();
         double w = theme.textWidth(text);
+        if (isModuleDetails()) {
+            double cy = y + height / 2;
+            double size = theme.scale(12);
+            Color color = expanded || mouseOver ? ModuleDetailStyle.accent(theme) : ModuleDetailStyle.text(theme);
+            ModuleDetailStyle.label(renderer, text, x + width - theme.scale(27) - w * 0.88, cy, color, 0.88);
+            renderer.rotatedQuad(x + width - size - theme.scale(4), cy - size / 2, size, size,
+                expanded ? -90 : 90, GuiRenderer.CHEVRON, color);
+            return;
+        }
+        renderBackground(renderer, this, pressed, mouseOver);
         renderer.text(text, x + pad + maxValueWidth / 2 - w / 2, y + height / 2 - s / 2,
             theme.textColor.get(), false);
-
-        if (material) {
-            double centerX = x + width - pad - theme.scale(5);
-            double centerY = y + height / 2;
-            double chevron = theme.scale(5);
-            renderer.line(centerX - chevron, centerY - chevron / 2, centerX, centerY + chevron / 2,
-                theme.textSecondaryColor.get());
-            renderer.line(centerX, centerY + chevron / 2, centerX + chevron, centerY - chevron / 2,
-                theme.textSecondaryColor.get());
-        } else {
-            renderer.rotatedQuad(x + pad + maxValueWidth + pad, y + height / 2 - s / 2, s, s, 0,
-                GuiRenderer.TRIANGLE, theme.textColor.get());
-        }
+        renderer.rotatedQuad(x + pad + maxValueWidth + pad, y + height / 2 - s / 2, s, s, 0,
+            GuiRenderer.TRIANGLE, theme.textColor.get());
     }
 
     private static class WRoot extends WDropdownRoot implements MeteorWidget {
         @Override
         protected void onRender(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
             MeteorGuiTheme theme = theme();
+            if (isModuleDetails()) {
+                NeverloseUi.glass(renderer, theme, x, y, width, height, theme.scale(9),
+                    NeverloseUi.cardSurface(theme), ModuleDetailStyle.track(theme), 1);
+                return;
+            }
             renderBackground(renderer, this, theme.outlineColor.get(), theme.backgroundColor.get());
         }
     }
@@ -105,6 +107,15 @@ public class WMeteorDropdown<T> extends WDropdown<T> implements MeteorWidget {
         @Override
         protected void onRender(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
             MeteorGuiTheme theme = theme();
+            if (isModuleDetails()) {
+                boolean selected = value.equals(get());
+                Color ink = selected || mouseOver ? ModuleDetailStyle.accent(theme) : ModuleDetailStyle.text(theme);
+                double cy = y + height / 2;
+                ModuleDetailStyle.label(renderer, value.toString(), x + theme.scale(9), cy, ink, 0.83);
+                double size = theme.scale(12);
+                if (selected) renderer.quad(x + width - size - theme.scale(7), cy - size / 2, size, size, GuiRenderer.CHECK, ink);
+                return;
+            }
 
             Color color = theme.backgroundColor.get(pressed, mouseOver, true);
             int preA = color.a;
@@ -116,7 +127,6 @@ public class WMeteorDropdown<T> extends WDropdown<T> implements MeteorWidget {
             color.a = preA;
 
             String text = value.toString();
-            boolean material = isModuleDetails();
             double textWidth = theme.textWidth(text);
             double textHeight = theme.textHeight();
             renderer.text(text, x + width / 2 - textWidth / 2, y + height / 2 - textHeight / 2,

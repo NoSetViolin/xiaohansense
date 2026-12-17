@@ -203,6 +203,11 @@ public abstract class WWindow extends WVerticalList {
         }
 
         @Override
+        public void onMenuHidden() {
+            dragging = false;
+        }
+
+        @Override
         public boolean onMouseReleased(MouseButtonEvent click) {
             if (dragging) {
                 dragging = false;

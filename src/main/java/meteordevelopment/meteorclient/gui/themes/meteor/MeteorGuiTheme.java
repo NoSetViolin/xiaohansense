@@ -149,6 +149,7 @@ public class MeteorGuiTheme extends GuiTheme {
 
     // Colors
 
+    public final Setting<SettingColor> menuAccent = color("menu-accent", "Highlight color for the module menu.", new SettingColor(84, 138, 255));
     public final Setting<SettingColor> accentColor = color("accent", "Main color of the GUI.", new SettingColor(77, 125, 255));
     public final Setting<SettingColor> checkboxColor = color("checkbox", "Color of checkbox.", new SettingColor(77, 125, 255));
     public final Setting<SettingColor> plusColor = color("plus", "Color of plus button.", new SettingColor(50, 255, 50));

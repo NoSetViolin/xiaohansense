@@ -85,9 +85,25 @@ public abstract class WDropdown<T> extends WPressable {
 
     @Override
     protected void onPressed(int button) {
-        expanded = !expanded;
+        setExpanded(!expanded);
+    }
+
+    private void setExpanded(boolean expanded) {
+        this.expanded = expanded;
         root.setFocused(expanded);
         setFocused(expanded);
+    }
+
+    /** Give an open list drawn above the screen first pick of clicks over its values. */
+    public boolean clickPopup(MouseButtonEvent click, boolean doubled) {
+        if (!expanded) return false;
+        WView view = getView();
+        if (root.mouseOver && (view == null || view.isWidgetInView(this))) {
+            root.mouseClicked(click, doubled);
+            return true;
+        }
+        if (!mouseOver) setExpanded(false);
+        return false;
     }
 
     public T get() {
@@ -136,12 +152,18 @@ public abstract class WDropdown<T> extends WPressable {
     @Override
     public boolean onMouseClicked(MouseButtonEvent click, boolean doubled) {
         boolean used = false;
-        if (!mouseOver && !root.mouseOver) expanded = false;
+        if (expanded && !mouseOver && !root.mouseOver) setExpanded(false);
 
         if (super.onMouseClicked(click, doubled)) used = true;
         if (expanded && root.mouseClicked(click, doubled)) used = true;
 
         return used;
+    }
+
+    @Override
+    public void onMenuHidden() {
+        super.onMenuHidden();
+        for (var cell : root.cells) cell.widget().onMenuHidden();
     }
 
     @Override
@@ -206,7 +228,7 @@ public abstract class WDropdown<T> extends WPressable {
             boolean isNew = !WDropdown.this.value.equals(value);
 
             WDropdown.this.value = value;
-            expanded = false;
+            setExpanded(false);
 
             if (isNew && WDropdown.this.action != null) WDropdown.this.action.run();
         }

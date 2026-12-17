@@ -69,6 +69,9 @@ public interface MinecraftAccessor {
     @Accessor("profileFuture")
     void meteor$setProfileFuture(CompletableFuture<ProfileResult> future);
 
+    @Accessor("profileFuture")
+    CompletableFuture<ProfileResult> meteor$getProfileFuture();
+
     @Mutable
     @Accessor("services")
     void meteor$setServices(Services apiServices);

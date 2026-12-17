@@ -222,6 +222,11 @@ public abstract class WTextBox extends WWidget {
     }
 
     @Override
+    public void onMenuHidden() {
+        selecting = doubleClick = false;
+    }
+
+    @Override
     public boolean onMouseReleased(MouseButtonEvent click) {
         selecting = false;
         doubleClick = false;

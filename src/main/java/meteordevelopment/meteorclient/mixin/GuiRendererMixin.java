@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.gui.WidgetScreen;
 import meteordevelopment.meteorclient.gui.screens.ChestCardScreen;
 import meteordevelopment.meteorclient.gui.renderer.HotbarRenderer;
 import meteordevelopment.meteorclient.gui.renderer.ModuleToggleNotifications;
+import meteordevelopment.meteorclient.gui.themes.meteor.ModernWidgetStyle;
 import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.MeteorMcGuiRenderer;
@@ -116,11 +117,13 @@ public abstract class GuiRendererMixin {
         }
 
         if (mc.gui.screen() instanceof WidgetScreen widgetScreen) {
-            var graphics = new GuiGraphicsExtractor(mc, renderState, mouseX, mouseY);
+            boolean modern = ModernWidgetStyle.isModernScreen();
+            var graphics = modern ? guiRenderer.new WidgetGraphics(mc, renderState, mouseX, mouseY)
+                : new GuiGraphicsExtractor(mc, renderState, mouseX, mouseY);
             var guiDelta = mc.getDeltaTracker().getGameTimeDeltaTicks();
 
             widgetScreen.renderCustom(graphics, mouseX, mouseY, guiDelta);
-            guiRenderer.render();
+            if (!modern) guiRenderer.render();
         }
     }
 }
