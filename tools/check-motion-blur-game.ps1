@@ -41,7 +41,7 @@ foreach ($motionLibrary in $motionVersion.libraries) {
     $motionClasspath += $motionLibraryFile
 }
 $motionClasspath += Join-Path $motionVersionDir "$Version.jar"
-$motionMeteor = Join-Path $motionProject 'build/libs/xiaohansense-26.4-pre-3.jar'
+$motionMeteor = Join-Path $motionProject 'build/libs/xiaohansense-26.4.jar'
 Copy-Item -LiteralPath $motionMeteor -Destination $motionMods
 if ($SodiumJar) { Copy-Item -LiteralPath $SodiumJar -Destination $motionMods }
 $motionApi = @(Get-ChildItem -LiteralPath (Join-Path $motionVersionDir 'mods') -Filter 'fabric-api-*.jar')

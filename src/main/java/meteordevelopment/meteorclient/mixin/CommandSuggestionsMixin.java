@@ -13,8 +13,8 @@ import meteordevelopment.meteorclient.commands.Commands;
 import meteordevelopment.meteorclient.systems.config.Config;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -60,7 +60,7 @@ public abstract class CommandSuggestionsMixin {
             reader.setCursor(reader.getCursor() + length);
 
             if (this.currentParse == null) {
-                this.currentParse = SuggestionBoxAccessor.meteor$create(Commands.DISPATCHER).parse(reader, mc.getConnection().getSuggestionsProvider());
+                this.currentParse = Commands.SUGGESTION_BOX.parse(reader, mc.getConnection().getSuggestionsProvider());
             }
 
             int cursor = input.getCursorPosition();

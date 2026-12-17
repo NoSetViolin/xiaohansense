@@ -38,7 +38,7 @@ foreach ($pickerLibrary in $pickerVersion.libraries) {
     $pickerClasspath += $pickerLibraryFile
 }
 $pickerClasspath += Join-Path $pickerVersionDir "$Version.jar"
-$pickerMeteor = Join-Path $pickerProject 'build/libs/xiaohansense-26.4-pre-3.jar'
+$pickerMeteor = Join-Path $pickerProject 'build/libs/xiaohansense-26.4.jar'
 Copy-Item -LiteralPath $pickerMeteor -Destination $pickerMods
 $pickerApi = @(Get-ChildItem -LiteralPath (Join-Path $pickerVersionDir 'mods') -Filter 'fabric-api-*.jar')
 if ($pickerApi.Count -ne 1) { throw 'Expected one installed Fabric API jar.' }

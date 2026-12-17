@@ -298,7 +298,9 @@ public final class NightAuroraWorldCheck {
                     var mesh=(meteordevelopment.meteorclient.renderer.MeshBuilder)meshField.get(renderer);
                     var vertexField=mesh.getClass().getDeclaredField("vertices");vertexField.setAccessible(true);
                     var bytes=((java.nio.ByteBuffer)vertexField.get(mesh)).duplicate().order(java.nio.ByteOrder.nativeOrder());
-                    for(int i=0;i<mesh.getIndicesCount()/6*4;i++){
+                    // Adjacent quads share columns. Inspect the uploaded vertex range, independent of index count.
+                    if(bytes.limit() == 0 || bytes.limit() % 24 != 0) throw new AssertionError("Invalid sky vertex buffer");
+                    for(int i=0;i<bytes.limit()/24;i++){
                         if(Math.abs(bytes.getFloat(i*24))>1.2||Math.abs(bytes.getFloat(i*24+8))>1.2)
                             throw new AssertionError("Camera/world offset leaked into sky-direction vertex");
                     }

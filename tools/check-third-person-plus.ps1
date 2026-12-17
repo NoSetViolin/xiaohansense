@@ -41,7 +41,7 @@ foreach ($cameraLibrary in $cameraVersion.libraries) {
 $cameraGameJar = Join-Path $cameraVersionDir "$Version.jar"
 if (-not (Test-Path -LiteralPath $cameraGameJar)) { throw "Missing game jar: $cameraGameJar" }
 $cameraClasspath += $cameraGameJar
-$cameraModJar = Join-Path $cameraProject 'build/libs/xiaohansense-26.4-pre-3.jar'
+$cameraModJar = Join-Path $cameraProject 'build/libs/xiaohansense-26.4.jar'
 Copy-Item -LiteralPath $cameraModJar -Destination $cameraMods
 $cameraFabricApi = @(Get-ChildItem -LiteralPath (Join-Path $cameraVersionDir 'mods') -Filter 'fabric-api-*.jar')
 if ($cameraFabricApi.Count -ne 1) { throw 'Expected one installed Fabric API jar.' }

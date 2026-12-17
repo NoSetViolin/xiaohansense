@@ -107,42 +107,28 @@ public final class NightSkyRenderer implements AutoCloseable {
             double bottom = .10 + .025 * k + .03 * random.nextDouble();
             double height = .45 + .15 * random.nextDouble();
             double scroll = t * .012 + random.nextDouble();
-            double[] previous = null;
+            int previousLow = -1, previousHigh = -1;
             for (int j = 0; j <= 56; j++) {
                 double u = j / 56.0, phi = center - span / 2 + span * u;
                 double radius = 1 + .07 * fbm(phi * 1.7 + t * .03, k * 131 + 7)
                     + .03 * Math.sin(phi * 5 + t * .2);
-                double b = bottom + fbm(phi * 2.3 - t * .02, k * 131 + 12) * height * .12;
+                double b = bottom + fbm(phi * 3.4 - t * .035, k * 131 + 12) * height * .22;
                 double top = b + height * (.8 + .2 * noise(phi * 3 + t * .05, k * 131 + 16));
                 double alpha = smooth(u / .08) * smooth((1 - u) / .08)
                     * (.78 + .22 * Math.sin(phi * 9 - t * .6 + k));
-                double[] p = {Math.cos(phi) * radius, Math.sin(phi) * radius, b, top, u * 7 + scroll, alpha};
-                if (previous != null) {
-                    quad(previous, p, false);
-                    quad(previous, p, true);
-                }
-                previous = p;
+                double x = Math.cos(phi) * radius, z = Math.sin(phi) * radius;
+                double phase = u * 7 + scroll;
+                vertexColor.set(255, 255, 255, (int) (255 * Math.clamp(alpha, 0, 1)));
+                // Sky directions stay independent of camera position. Share each column between adjacent quads.
+                curtains.ensureQuadCapacity();
+                int low = curtains.vec3Local(x, b - .045, z).vec2(phase, 0).color(vertexColor).next();
+                int high = curtains.vec3Local(x, top, z).vec2(phase, 1).color(vertexColor).next();
+                if (j > 0) curtains.quad(previousLow, low, high, previousHigh);
+                previousLow = low;
+                previousHigh = high;
             }
         }
         curtains.end();
-    }
-
-    private void quad(double[] a, double[] b, boolean rim) {
-        curtains.ensureQuadCapacity();
-        double lowA = rim ? a[2] - .018 : a[2], lowB = rim ? b[2] - .018 : b[2];
-        double highA = rim ? a[2] + .05 : a[3], highB = rim ? b[2] + .05 : b[3];
-        int i0 = vertex(a, lowA, rim ? -1 : 0, a[5]);
-        int i1 = vertex(b, lowB, rim ? -1 : 0, b[5]);
-        int i2 = vertex(b, highB, rim ? -2 : 1, rim ? b[5] : 0);
-        int i3 = vertex(a, highA, rim ? -2 : 1, rim ? a[5] : 0);
-        curtains.quad(i0, i1, i2, i3);
-    }
-
-    private int vertex(double[] p, double y, double v, double alpha) {
-        vertexColor.set(255, 255, 255, (int) (255 * Math.clamp(alpha, 0, 1)));
-        // MeshBuilder.vec3 is for WORLD positions and subtracts the player's X/Z.
-        // These are sky directions, so that implicit translation must never be applied.
-        return curtains.vec3Local(p[0], y, p[1]).vec2(p[4], v).color(vertexColor).next();
     }
 
     private static double smooth(double f) { f = Math.clamp(f, 0, 1); return f * f * (3 - 2 * f); }

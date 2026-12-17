@@ -54,7 +54,6 @@
     "ChatScreenMixin",
     "ChunkAccessAccessor",
     "ChunkBorderRendererMixin",
-    "ClientboundAddEntityMotionPacketAccessor",
     "ClientboundSetEntityMotionPacketAccessor",
     "ClientChunkCacheAccessor",
     "ClientChunkMapAccessor",

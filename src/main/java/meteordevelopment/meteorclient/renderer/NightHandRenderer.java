@@ -17,8 +17,6 @@ import org.joml.Vector4f;
 import org.jspecify.annotations.NonNull;
 
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.List;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -39,6 +37,8 @@ public final class NightHandRenderer implements AutoCloseable {
     private int width, height;
     private float amount;
     private long lastHandFrame;
+    private float wispAspect;
+    private final NightTrailPath.Brush trailBrush = this::drawTrailLight;
     private final Color color = new Color();
 
     public static void itemSide(int side) {
@@ -152,6 +152,10 @@ public final class NightHandRenderer implements AutoCloseable {
         long now = System.nanoTime();
         var settings = NightAtmosphere.settings();
         float aspect = (float) output.getWidth(0) / output.getHeight(0);
+        if (aspect != wispAspect) {
+            for (var wisp : wisps) wisp.clear();
+            wispAspect = aspect;
+        }
         double life = settings.trailLifetime.get();
         for (int side = 0; side < 2; side++) {
             float[] b = capture.itemBounds(side);
@@ -164,23 +168,16 @@ public final class NightHandRenderer implements AutoCloseable {
             double bottom = Math.max(-1, b[1]), top = Math.min(1, b[3]);
             double x = (left + right) * .5, y = (bottom + top) * .5;
             double radius = Math.clamp(Math.max((right - left) * aspect, top - bottom), .08, 1.8);
-            NightWispMotion.Point[] desired = new NightWispMotion.Point[3];
-            for (int i = 0; i < 3; i++) {
+            NightWispMotion.Point[] desired = new NightWispMotion.Point[NightWispMotion.COUNT];
+            for (int i = 0; i < NightWispMotion.COUNT; i++) {
                 var drift = NightWispMotion.weapon(i, NightAtmosphere.time(), 1, radius, side * 51L + 7);
                 desired[i] = new NightWispMotion.Point(x + drift.x / aspect, y + drift.z, 0);
             }
             wisps[side].update(now, side, desired, life);
-            for (int i = 0; i < 3; i++) {
-                var trail = new ArrayList<>(wisps[side].trails[i]);
-                trail.add(new NightWispMotion.Sample(wisps[side].points[i], now));
-                var path = NightTrailPath.build(trail, aspect);
-                double size = Math.clamp(radius * .045, .012, .045);
-                for (int layer = 0; layer < 3; layer++) {
-                    double scale = layer == 0 ? 2.4 : layer == 1 ? .9 : .2;
-                    float opacity = layer == 0 ? .18f : layer == 1 ? .7f : .85f;
-                    ribbon(path, now, life, size * scale, layer, opacity);
-                }
+            for (int i = 0; i < NightWispMotion.COUNT; i++) {
                 var head = wisps[side].points[i];
+                double size = Math.clamp(radius * .045, .012, .045);
+                NightTrailPath.draw(wisps[side].trails[i], head, now, life, aspect, size, trailBrush);
                 for (int layer = 0; layer < 3; layer++) {
                     double scale = layer == 0 ? 2.9 : layer == 1 ? 1.15 : .48;
                     float opacity = layer == 0 ? .58f : layer == 1 ? .95f : 1;
@@ -194,18 +191,12 @@ public final class NightHandRenderer implements AutoCloseable {
             .pipeline(NightPipelines.WISPS).mesh(wispMesh).end();
     }
 
-    private void ribbon(List<NightTrailPath.Joint> path, long now, double life, double width, int layer, float opacity) {
-        int previousLeft = -1, previousRight = -1;
-        for (var joint : path) {
-            double remaining = Math.clamp(1 - (now - joint.time()) / (life * 1e9), 0, 1);
-            double half = width * Math.pow(remaining, .8);
-            wispMesh.ensureCapacity(2, 6);
-            tint(layer, (float) (opacity * remaining * remaining));
-            int left = v(joint.point().x + joint.nx() * half, joint.point().y + joint.ny() * half, 0, -1);
-            int right = v(joint.point().x - joint.nx() * half, joint.point().y - joint.ny() * half, 0, 1);
-            if (previousLeft >= 0) wispMesh.quad(previousLeft, previousRight, right, left);
-            previousLeft = left; previousRight = right;
-        }
+    private void drawTrailLight(double x, double y, double size, double weight) {
+        // Normalize by travelled distance so a stationary sword cannot pile up a bright knot.
+        tint(0, (float) (0.12 * weight));
+        quad(x, y, 1.9 * size / wispAspect, 1.9 * size);
+        tint(1, (float) (0.94 * weight));
+        quad(x, y, 0.63 * size / wispAspect, 0.63 * size);
     }
 
     private void tint(int layer, float alpha) {

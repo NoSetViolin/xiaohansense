@@ -15,14 +15,13 @@ import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.suggestions.SuggestionContext;
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.Commands;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
 public abstract class Command {
-    protected static CommandBuildContext REGISTRY_ACCESS = Commands.createValidationContext();
+    protected static RegistryAccess REGISTRY_ACCESS = RegistryAccess.EMPTY;
     protected static final int SINGLE_SUCCESS = com.mojang.brigadier.Command.SINGLE_SUCCESS;
     protected static final Minecraft mc = MeteorClient.mc;
 
@@ -38,7 +37,7 @@ public abstract class Command {
         this.aliases = List.of(aliases);
     }
 
-    // Helper methods to painlessly infer the CommandSource generic type argument
+    // Helper methods to infer the command source generic type argument
     protected static <T> RequiredArgumentBuilder<SuggestionContext, T> argument(final String name, final ArgumentType<T> type) {
         return RequiredArgumentBuilder.argument(name, type);
     }

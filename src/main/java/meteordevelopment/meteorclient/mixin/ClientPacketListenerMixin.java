@@ -5,6 +5,7 @@
 
 package meteordevelopment.meteorclient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
@@ -112,17 +113,24 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
         }
     }
 
-    @Inject(method = "handleAddEntityMotion", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER))
-    private void onHandleExplosionVelocity(ClientboundAddEntityMotionPacket packet, CallbackInfo ci) {
+    @ModifyExpressionValue(
+        method = "handleAddEntityMotion",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/network/protocol/game/ClientboundAddEntityMotionPacket;impulse()Lnet/minecraft/world/phys/Vec3;"
+        )
+    )
+    private Vec3 onHandleAddEntityMotionImpulse(Vec3 impulse, ClientboundAddEntityMotionPacket packet) {
         Velocity velocity = Modules.get().get(Velocity.class);
-        if (!velocity.explosions.get() || packet.id() != minecraft.player.getId()) return;
+        if (minecraft.player == null || packet.id() != minecraft.player.getId() || !velocity.explosions.get()) {
+            return impulse;
+        }
 
-        Vec3 impulse = packet.impulse();
-        ((ClientboundAddEntityMotionPacketAccessor) (Object) packet).meteor$setImpulse(new Vec3(
+        return new Vec3(
             impulse.x * velocity.getHorizontal(velocity.explosionsHorizontal),
             impulse.y * velocity.getVertical(velocity.explosionsVertical),
             impulse.z * velocity.getHorizontal(velocity.explosionsHorizontal)
-        ));
+        );
     }
 
     @Inject(method = "handleTakeItemEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getEntity(I)Lnet/minecraft/world/entity/Entity;", ordinal = 0))

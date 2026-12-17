@@ -5,8 +5,6 @@
 
 package meteordevelopment.meteorclient.utils.misc;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.data.registries.VanillaRegistries;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
@@ -17,8 +15,8 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -47,12 +45,8 @@ public class ComponentMapReader {
     private static final TagParser<Tag> SNBT_READER = TagParser.create(NbtOps.INSTANCE);
     private final DynamicOps<Tag> nbtOps;
 
-    public ComponentMapReader(CommandBuildContext commandRegistryAccess) {
-        var connection = Minecraft.getInstance().getConnection();
-        var registries = connection == null
-            ? VanillaRegistries.createWorldLookup()
-            : connection.registryAccess();
-        this.nbtOps = registries.filterFeatures(commandRegistryAccess.enabledFeatures()).createSerializationContext(NbtOps.INSTANCE);
+    public ComponentMapReader(RegistryAccess registryAccess) {
+        this.nbtOps = registryAccess.createSerializationContext(NbtOps.INSTANCE);
     }
 
     public DataComponentMap consume(StringReader reader) throws CommandSyntaxException {

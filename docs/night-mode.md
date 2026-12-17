@@ -37,7 +37,7 @@ material damage or texture-space geometry. Sword wisps remain independently opti
 | Aurora exposure | 0 | Independent exposure, leaving Classic settings intact |
 | Item glow / glow strength | On / 0.75 | Persisted keys for the thin flowing contour and sparse cracks |
 | Crack density | 1.5 | More thin flowing fractures; zero leaves only the contour |
-| Sword wisps | On | Three independent smooth random paths, not synchronized circles |
+| Sword wisps | On | Three staggered elliptical orbits with independent tilt, breathing and phase modulation |
 | Trail lifetime | 0.35 s | Time-based fading, capped at 160 samples per light |
 | Atmosphere fog | On | Neutral-white distance fog |
 | Density / distance | 1.6 / 160 blocks | Exponential attenuation; distance capped by effective view distance |
@@ -51,9 +51,10 @@ in Aurora mode. New mode defaults to Aurora even for older configs without that 
 
 ## Rendering and lifetime
 
-- A native sky-pass hook draws the background and 3 × 56-column curtains before
-  terrain/transparency. It is not a final-screen sky replacement. World direction
-  is fixed while ribbon shape/stripes drift; no volumetric raymarch is used.
+- A native sky-pass hook draws a deep violet zenith, sparse direction-anchored stars
+  and 3 × 56-column pink curtains before terrain and transparency. Each curtain
+  uses shared columns and a single soft lower edge. Drifting folds vary filament
+  density, and screen derivatives suppress aliasing on the finest strands.
 - The native lightmap extractor rebuilds untinted values before applying skylight
   chromatic adaptation. Block-light tint, ambient darkness and light levels remain
   native. This is approximate environment lighting, not directional aurora shadows.
@@ -71,7 +72,7 @@ in Aurora mode. New mode defaults to Aurora even for older configs without that 
 - MotionBlur and NightMode share the vertex-observer entry point. Contours/wisps
   composite after hand MotionBlur, so they do not enter its temporal history.
 - Wisps follow the visible projected bounds of the actual sword geometry. Three
-  soft light heads and tapered multi-layer ribbons are batched into one draw. They
+  soft light heads and tapered trails of round light samples share one draw. They
   do not light nearby blocks, fly toward combat targets or render in third person.
 - No production GPU readback, full-world rerender, global Bloom or temporal fog
   history. Buffers are lazy/reused and released on disable, world changes, resource
@@ -142,13 +143,19 @@ region exceeded a total RGB difference of 3. Test-only camera locking isolates
 paired captures from desktop mouse input. `night-aurora-movement.ok` records the
 result, together with fast reversing turns and sword-swing captures.
 
-Wisp ribbons now share their edge vertices at joins. Two bounded corner-cutting
-passes round the sampled path; join extension is capped at 1.5 widths to prevent
-reversal spikes. Endpoints stay attached to the light heads. All layers still
-batch into the existing draw; there is no extra postprocessing or trail buffer.
-GPU raster tests cover right-angle turns, reversal, duplicate samples and join
-coverage. This revision passed 55 fog + 39 Aurora/GPU/motion assertions and the
-Vulkan world, lifecycle, four-direction and movement fixtures.
+## 26.4 正式版的极光与绕剑光点
+
+三个光点围绕实际剑身投影运动，基础相位错开 120°。各自的椭圆长短轴、
+倾角和角速度平滑变化。剑身快速移动时，光点按临界阻尼跟随，轨迹在
+每秒 120 个采样时刻求值。更换物品、改变画面宽高比、切换视角或
+两帧相隔超过 250 毫秒时清除旧轨迹。
+
+拖尾沿路径叠加两层圆形光斑，按移动距离分配亮度。转向折返时，
+旧轨迹提前淡出，静止时只保留光点。拖尾寿命仍由原设置控制，
+高速挥剑时还有长度上限。轮廓、裂纹与光点在手部动态模糊之后合成。
+
+GPU 回归覆盖直角转弯、折返、重合采样和尖刺边界。运动检查覆盖
+15、30、60、144 FPS 的线性跟随、两个手位的轨迹间距及卡顿重置。
 
 The final requested item design is a fracture network across the whole surface,
 with a visible base line and brighter waves moving along it. Random cell exclusion
@@ -259,7 +266,7 @@ To repeat with a complete installed Fabric version:
 ```powershell
 ./tools/check-night-mode-startup.ps1 `
     -MinecraftHome 'D:/PCL2CE/.minecraft' `
-    -Version '26.4-pre-3-Fabric_0.20.1' `
+    -Version '26.4-Fabric_0.20.1' `
     -JavaHome 'C:/Program Files/Zulu/zulu-25'
 ```
 

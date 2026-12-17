@@ -116,56 +116,75 @@ public class NightAuroraShaderCheck {
         }
         for(var trail:m.trails)check("Trail bounded",trail.size()<=44 && trail.size()>20);
         check("Lights follow independent curves",m.points[0].minus(m.points[1]).length()>.001);
+        for (int hand : new int[]{7, 58}) {
+            double closest = Double.POSITIVE_INFINITY;
+            for (int frame = 0; frame < 7200; frame++) {
+                for (int orb = 0; orb < 3; orb++) {
+                    var a = NightWispMotion.weapon(orb, frame / 60.0, 1, 1, hand);
+                    var b = NightWispMotion.weapon((orb + 1) % 3, frame / 60.0, 1, 1, hand);
+                    closest = Math.min(closest, a.minus(b).length());
+                }
+            }
+            check("Separate orbits on hand " + hand, closest > .12);
+        }
         m.clear(); check("History clears on item change",m.points[0]==null && m.trails[0].isEmpty());
+        NightWispMotion.Point reference = null;
+        for (int fps : new int[]{15, 30, 60, 144}) {
+            m.clear();
+            for (int frame = 0; frame <= fps; frame++) {
+                double time = (double) frame / fps;
+                var target = new NightWispMotion.Point(time, -time, 0);
+                m.update(1_000_000_000L + Math.round(time * 1e9), 0, new NightWispMotion.Point[]{target, target, target}, .35);
+            }
+            if (reference == null) reference = m.points[0];
+            check("Frame independent follow at " + fps, m.points[0].minus(reference).length() < 1e-7);
+            check("Fixed-time samples at " + fps, m.trails[0].size() == 42);
+        }
+        m.update(3_000_000_000L, 0, m.points.clone(), .35);
+        check("A long stall breaks the trail", m.trails[0].size() == 1);
     }
     private static void ribbonChecks(int program) {
-        List<NightWispMotion.Sample> samples = new ArrayList<>();
-        double[][] positions={{-.7,-.5},{-.3,-.5},{0,-.5},{0,-.1},{0,.5},{.4,.5},{.4,-.25},{.39,.4}};
-        for(int i=0;i<positions.length;i++)samples.add(new NightWispMotion.Sample(
-            new NightWispMotion.Point(positions[i][0],positions[i][1],0),i*8_333_333L));
-        samples.add(samples.getLast()); // Head may coincide with the latest fixed-rate sample.
-        var path=NightTrailPath.build(samples,1);
-        check("Smoothing preserves the light head",path.getLast().point().minus(samples.getLast().point).length()<1e-9);
-        check("Smoothing is bounded",path.size()<=samples.size()*4);
-        for(var joint:path) {
-            if(!Double.isFinite(joint.nx())||!Double.isFinite(joint.ny())||Math.hypot(joint.nx(),joint.ny())>1.50001)
-                throw new AssertionError("Unbounded ribbon join");
+        var samples = new ArrayDeque<NightWispMotion.Sample>();
+        double[][] turns = {{-.6, -.3}, {0, -.3}, {0, .35}, {0, .35}, {0, -.2}, {.35, -.2}};
+        long now = 0;
+        for (var p : turns) {
+            now += 8_333_333L;
+            samples.addLast(new NightWispMotion.Sample(new NightWispMotion.Point(p[0], p[1], 0), now));
         }
-        check("Reversals cannot create spikes or NaNs",true);
-        float half=.12f;
-        float[] triangles=new float[(path.size()-1)*6*8];
-        int offset=0;
-        for(int i=1;i<path.size();i++){
-            var a=path.get(i-1);var b=path.get(i);
-            var joints=new NightTrailPath.Joint[]{a,a,b,b,b,a};
-            int[] sides={1,-1,-1,-1,1,1};
-            for(int j=0;j<6;j++){
-                var n=joints[j];int sign=sides[j];
-                triangles[offset++]=(float)(n.point().x+n.nx()*half*sign);
-                triangles[offset++]=(float)(n.point().y+n.ny()*half*sign);
-                triangles[offset++]=0;triangles[offset++]=-sign;
-                triangles[offset++]=1;triangles[offset++]=1;triangles[offset++]=1;triangles[offset++]=1;
+        var head = samples.getLast().point;
+        var vertices = java.nio.FloatBuffer.allocate(384 * 6 * 8);
+        int[] signs = {-1,-1, 1,-1, 1,1, 1,1, -1,1, -1,-1};
+        NightTrailPath.draw(samples, head, now, .35, 1, .12, (x, y, radius, weight) -> {
+            if (!Double.isFinite(x + y + radius + weight) || radius <= 0 || radius > .12 || weight > .33)
+                throw new AssertionError("Invalid brush at reversal");
+            for (int i = 0; i < signs.length; i += 2) {
+                vertices.put((float) (x + signs[i] * radius)).put((float) (y + signs[i+1] * radius));
+                vertices.put(signs[i]).put(signs[i+1]).put(1).put(1).put(1).put((float) weight);
             }
+        });
+        check("Round trail stays within the sample and arc budgets", vertices.position() > 0 && vertices.hasRemaining());
+        glUseProgram(program);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, Arrays.copyOf(vertices.array(), vertices.position()), GL_STREAM_DRAW);
+        glVertexAttribPointer(0, 2, GL_FLOAT, false, 32, 0);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 2, GL_FLOAT, false, 32, 8);
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, 32, 16);
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        glDrawArrays(GL_TRIANGLES, 0, vertices.position() / 8);
+        glDisable(GL_BLEND);
+        float[] rendered = read();
+        for (int y = 23; y <= 42; y++) {
+            if (rendered[(y * 64 + 32) * 4 + 3] < .02) throw new AssertionError("Gap at reversal " + y);
         }
-        glUseProgram(program);glBindBuffer(GL_ARRAY_BUFFER,vbo);
-        glBufferData(GL_ARRAY_BUFFER,triangles,GL_STREAM_DRAW);
-        glVertexAttribPointer(0,2,GL_FLOAT,false,32,0);
-        glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,false,32,8);
-        glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_FLOAT,false,32,16);
-        glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT);
-        glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE);
-        glDrawArrays(GL_TRIANGLES,0,triangles.length/8);glDisable(GL_BLEND);
-        float[] rendered=read();
-        for(int i=2;i<path.size()-2;i++){
-            var n=path.get(i);
-            for(double side:new double[]{-.35,0,.35}){
-                int x=(int)((n.point().x+n.nx()*half*side+1)*32);
-                int y=(int)((n.point().y+n.ny()*half*side+1)*32);
-                if(rendered[(y*64+x)*4+3]<.03)throw new AssertionError("Gap at curved ribbon joint "+i);
-            }
-        }
-        check("GPU ribbon stays continuous across turns and reversal",true);
-        check("Ribbon GPU path has no errors",glGetError()==GL_NO_ERROR);
+        check("GPU brush stays continuous through the reversal", true);
+        check("GPU brush has no spike beyond the turn", rendered[(47 * 64 + 32) * 4 + 3] == 0);
+        check("GPU brush reaches the moving head", rendered[(25 * 64 + 42) * 4 + 3] > .05);
+        check("Trail GPU path has no errors", glGetError() == GL_NO_ERROR);
     }
     private static float maxAlpha(float[] a){float m=0;for(int i=3;i<a.length;i+=4)m=Math.max(m,a[i]);return m;}
     private static int texture(){
