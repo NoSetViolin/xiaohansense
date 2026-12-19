@@ -124,6 +124,10 @@ public class Font {
         return height;
     }
 
+    public double getAscent() {
+        return ascent * scale;
+    }
+
     public double render(MeshBuilder mesh, String string, double x, double y, Color color, double scale) {
         y += ascent * this.scale * scale;
 
@@ -156,11 +160,15 @@ public class Font {
             int cp = string.codePointAt(offset);
             int count = Character.charCount(cp);
             if (offset + count > limit) break;
-            if (!charMap.containsKey(cp)) return false;
+            if (!supports(cp)) return false;
             offset += count;
         }
 
         return true;
+    }
+
+    public boolean supports(int codePoint) {
+        return charMap.containsKey(codePoint);
     }
 
     private record CharData(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, float xAdvance) {}

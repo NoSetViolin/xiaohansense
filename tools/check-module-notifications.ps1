@@ -38,7 +38,7 @@ foreach ($notifyLibrary in $notifyVersion.libraries) {
     $notifyClasspath += $notifyLibraryFile
 }
 $notifyClasspath += Join-Path $notifyVersionDir "$Version.jar"
-$notifyMeteor = Join-Path $notifyProject 'build/libs/xiaohansense-26.4.jar'
+$notifyMeteor = Join-Path $notifyProject 'build/libs/xiaohansense-26.4.1.jar'
 Copy-Item -LiteralPath $notifyMeteor -Destination $notifyMods
 $notifyApi = @(Get-ChildItem -LiteralPath (Join-Path $notifyVersionDir 'mods') -Filter 'fabric-api-*.jar')
 if ($notifyApi.Count -ne 1) { throw 'Expected one installed Fabric API jar.' }

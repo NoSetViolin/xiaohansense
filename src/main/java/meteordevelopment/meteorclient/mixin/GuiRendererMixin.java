@@ -13,7 +13,6 @@ import meteordevelopment.meteorclient.gui.screens.ChestCardScreen;
 import meteordevelopment.meteorclient.gui.renderer.HotbarRenderer;
 import meteordevelopment.meteorclient.gui.renderer.ModuleToggleNotifications;
 import meteordevelopment.meteorclient.gui.themes.meteor.ModernWidgetStyle;
-import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.MeteorMcGuiRenderer;
 import net.minecraft.client.Minecraft;
@@ -101,7 +100,7 @@ public abstract class GuiRendererMixin {
     private void meteor$render2D(Minecraft mc) {
         var mouseX = (int) mc.mouseHandler.getScaledXPos(mc.getWindow());
         var mouseY = (int) mc.mouseHandler.getScaledYPos(mc.getWindow());
-        if (Utils.canUpdate() || HudEditorScreen.isOpen()) {
+        if (Utils.canUpdate()) {
             Profiler.get().push(MeteorClient.MOD_ID + "_render_2d");
             Utils.unscaledProjection();
 

@@ -51,7 +51,7 @@ public class ProfileArgumentType implements ArgumentType<String> {
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        return suggest(Streams.stream(Profiles.get()).map(profile -> profile.name.get()), builder);
+        return suggest(Streams.stream(Profiles.get()).map(Profile::getName), builder);
     }
 
     @Override

@@ -564,6 +564,7 @@ public class Modules extends System<Modules> {
         add(new Ambience());
         add(new AutoBreed());
         add(new AutoBrewer());
+        add(new AutoFarm());
         add(new AutoMount());
         add(new AutoNametag());
         add(new AutoShearer());
@@ -575,10 +576,12 @@ public class Modules extends System<Modules> {
         add(new EndermanLook());
         add(new Flamethrower());
         add(new HighwayBuilder());
+        add(new LumenLattice());
         add(new LiquidFiller());
         add(new NoGhostBlocks());
         add(new Nuker());
         add(new PacketMine());
+        add(new TunnelDigger());
         add(new StashFinder());
         add(new SpawnProofer());
         add(new Timer());

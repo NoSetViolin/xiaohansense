@@ -12,6 +12,8 @@ import meteordevelopment.meteorclient.systems.profiles.Profile;
 import meteordevelopment.meteorclient.systems.profiles.Profiles;
 import net.minecraft.commands.suggestions.SuggestionContext;
 
+import static meteordevelopment.meteorclient.MeteorClient.mc;
+
 public class ProfilesCommand extends Command {
 
     public ProfilesCommand() {
@@ -24,8 +26,10 @@ public class ProfilesCommand extends Command {
             Profile profile = ProfileArgumentType.get(context);
 
             if (profile != null) {
-                profile.load();
-                info("Loaded profile (highlight)%s(default).", profile.name.get());
+                Profiles.get().selectAsync(profile).whenComplete((loaded, error) -> mc.execute(() -> {
+                    if (error == null && Boolean.TRUE.equals(loaded)) info("Loaded profile (highlight)%s(default).", profile.getName());
+                    else error("Could not load profile (highlight)%s(default).", profile.getName());
+                }));
             }
 
             return SINGLE_SUCCESS;
@@ -35,8 +39,10 @@ public class ProfilesCommand extends Command {
             Profile profile = ProfileArgumentType.get(context);
 
             if (profile != null) {
-                profile.save();
-                info("Saved profile (highlight)%s(default).", profile.name.get());
+                Profiles.get().saveProfileAsync(profile).whenComplete((saved, error) -> mc.execute(() -> {
+                    if (error == null && Boolean.TRUE.equals(saved)) info("Saved profile (highlight)%s(default).", profile.getName());
+                    else error("Could not save profile (highlight)%s(default).", profile.getName());
+                }));
             }
 
             return SINGLE_SUCCESS;
@@ -46,8 +52,10 @@ public class ProfilesCommand extends Command {
             Profile profile = ProfileArgumentType.get(context);
 
             if (profile != null) {
-                Profiles.get().remove(profile);
-                info("Deleted profile (highlight)%s(default).", profile.name.get());
+                Profiles.get().removeAsync(profile).whenComplete((removed, error) -> mc.execute(() -> {
+                    if (error == null && Boolean.TRUE.equals(removed)) info("Deleted profile (highlight)%s(default).", profile.getName());
+                    else error("Could not delete profile (highlight)%s(default).", profile.getName());
+                }));
             }
 
             return SINGLE_SUCCESS;

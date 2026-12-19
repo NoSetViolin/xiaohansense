@@ -26,6 +26,7 @@ public class CustomTextRenderer implements TextRenderer {
 
     private final Font[] fonts;
     private final DynamicFont @Nullable [] fallbackFonts;
+    private final boolean allowVanillaFallback;
     private Font font;
     private @Nullable DynamicFont fallbackFont;
 
@@ -43,7 +44,12 @@ public class CustomTextRenderer implements TextRenderer {
     }
 
     public CustomTextRenderer(FontFace fontFace, @Nullable FontFace fallbackFace) throws IOException {
+        this(fontFace, fallbackFace, true);
+    }
+
+    public CustomTextRenderer(FontFace fontFace, @Nullable FontFace fallbackFace, boolean allowVanillaFallback) throws IOException {
         this.fontFace = fontFace;
+        this.allowVanillaFallback = allowVanillaFallback;
 
         ByteBuffer buffer = fontFace.readToDirectByteBuffer();
 
@@ -116,6 +122,8 @@ public class CustomTextRenderer implements TextRenderer {
             return (font.getWidth(text, length) + (shadow ? 1 : 0)) * scale / 1.5;
         }
 
+        if (!allowVanillaFallback) return getMixedWidth(text, length, shadow);
+
         DynamicFont fallback = building ? fallbackFont : fallbackFonts != null ? fallbackFonts[0] : null;
         if (fallback != null && fallback.prepare(text, length)) {
             return (fallback.getWidth(text, length) + (shadow ? 1 : 0)) * scale / 1.5;
@@ -134,6 +142,10 @@ public class CustomTextRenderer implements TextRenderer {
     @Override
     public double render(String text, double x, double y, Color color, boolean shadow) {
         if (!building) throw new RuntimeException("CustomTextRenderer.render() called without calling begin()");
+
+        if (!allowVanillaFallback && !font.supports(text, text.length())) {
+            return renderMixed(text, x, y, color, shadow);
+        }
 
         if (!font.supports(text, text.length())) {
             if (fallbackFont != null && fallbackFont.prepare(text, text.length())) {
@@ -158,6 +170,125 @@ public class CustomTextRenderer implements TextRenderer {
         }
 
         return width;
+    }
+
+    private double getMixedWidth(String text, int length, boolean shadow) {
+        Font primary = building ? font : fonts[0];
+        DynamicFont fallback = building ? fallbackFont : fallbackFonts != null ? fallbackFonts[0] : null;
+        int limit = Math.min(length, text.length());
+        StringBuilder run = new StringBuilder();
+        int source = -1;
+        double lineWidth = 0, widest = 0;
+
+        for (int offset = 0; offset < limit;) {
+            int codePoint = text.codePointAt(offset);
+            int count = Character.charCount(codePoint);
+            if (offset + count > limit) break;
+            offset += count;
+
+            if (codePoint == '\n') {
+                if (!run.isEmpty()) {
+                    String value = run.toString();
+                    lineWidth += source == 1 ? fallback.getWidth(value, value.length()) : primary.getWidth(value, value.length());
+                    run.setLength(0);
+                    source = -1;
+                }
+                widest = Math.max(widest, lineWidth);
+                lineWidth = 0;
+                continue;
+            }
+            if (codePoint == '\r') continue;
+
+            String glyph = new String(Character.toChars(codePoint));
+            int glyphSource = 0;
+            if (!primary.supports(codePoint)) {
+                if (fallback != null && fallback.supports(codePoint) && fallback.prepare(glyph, glyph.length())) glyphSource = 1;
+                else glyph = "?";
+            }
+
+            if (source != -1 && glyphSource != source) {
+                String value = run.toString();
+                lineWidth += source == 1 ? fallback.getWidth(value, value.length()) : primary.getWidth(value, value.length());
+                run.setLength(0);
+            }
+            source = glyphSource;
+            run.append(glyph);
+        }
+
+        if (!run.isEmpty()) {
+            String value = run.toString();
+            lineWidth += source == 1 ? fallback.getWidth(value, value.length()) : primary.getWidth(value, value.length());
+        }
+        widest = Math.max(widest, lineWidth);
+        double currentScale = building ? scale : 1;
+        return (widest + (shadow ? 1 : 0)) * currentScale / 1.5;
+    }
+
+    private double renderMixed(String text, double x, double y, Color color, boolean shadow) {
+        StringBuilder run = new StringBuilder();
+        int source = -1;
+        double originX = x, cursorX = x, lineY = y, widest = x;
+
+        for (int offset = 0; offset < text.length();) {
+            int codePoint = text.codePointAt(offset);
+            int count = Character.charCount(codePoint);
+            offset += count;
+
+            if (codePoint == '\n') {
+                if (!run.isEmpty()) cursorX = renderMixedRun(run.toString(), source, cursorX, lineY, color, shadow);
+                widest = Math.max(widest, cursorX);
+                run.setLength(0);
+                source = -1;
+                cursorX = originX;
+                lineY += getHeight(false);
+                continue;
+            }
+            if (codePoint == '\r') continue;
+
+            String glyph = new String(Character.toChars(codePoint));
+            int glyphSource;
+            if (font.supports(codePoint)) glyphSource = 0;
+            else if (fallbackFont != null && fallbackFont.supports(codePoint) && fallbackFont.prepare(glyph, glyph.length())) glyphSource = 1;
+            else {
+                glyph = "?";
+                glyphSource = 0;
+            }
+
+            if (source != -1 && glyphSource != source) {
+                cursorX = renderMixedRun(run.toString(), source, cursorX, lineY, color, shadow);
+                run.setLength(0);
+            }
+            source = glyphSource;
+            run.append(glyph);
+        }
+
+        if (!run.isEmpty()) cursorX = renderMixedRun(run.toString(), source, cursorX, lineY, color, shadow);
+        return Math.max(widest, cursorX);
+    }
+
+    private double renderMixedRun(String text, int source, double x, double y, Color color, boolean shadow) {
+        MeshBuilder targetMesh = source == 1 ? fallbackMesh : mesh;
+        double drawY = y;
+        if (source == 1) drawY += (font.getAscent() - fallbackFont.getAscent()) * scale / 1.5;
+
+        if (shadow) {
+            int oldAlpha = SHADOW_COLOR.a;
+            SHADOW_COLOR.a = (int) (color.a / 255.0 * oldAlpha);
+            try {
+                if (source == 1) {
+                    fallbackFont.render(targetMesh, text, x + fontScale * scale / 1.5,
+                        drawY + fontScale * scale / 1.5, SHADOW_COLOR, scale / 1.5);
+                } else {
+                    font.render(targetMesh, text, x + fontScale * scale / 1.5,
+                        drawY + fontScale * scale / 1.5, SHADOW_COLOR, scale / 1.5);
+                }
+            } finally {
+                SHADOW_COLOR.a = oldAlpha;
+            }
+        }
+
+        if (source == 1) return fallbackFont.render(targetMesh, text, x, drawY, color, scale / 1.5);
+        return font.render(targetMesh, text, x, drawY, color, scale / 1.5);
     }
 
     private void ensureVanillaFallback() {

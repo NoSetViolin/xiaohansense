@@ -72,6 +72,25 @@ float moon(vec2 p, float r) {
     return min(arc(q, tip, 6.3), arc(q - offset, tip - offset, 5.5)) - r;
 }
 
+float pencil(vec2 p) {
+    // Work along the pencil axis, with a separate cap and a tapered tip.
+    vec2 q = vec2(p.x - p.y, p.x + p.y) * DIAGONAL;
+    float tip = (abs(q.y) * 1.5 - q.x - 8.7) * 0.555;
+    float shaft = max(max(abs(q.y) - 2.15, q.x - 3.65), tip);
+    vec2 end = abs(q - vec2(6.32, 0.0)) - vec2(0.52, 1.23);
+    float cap = length(max(end, 0.0)) + min(max(end.x, end.y), 0.0) - 0.92;
+    return min(shaft, cap);
+}
+
+float trash(vec2 p) {
+    float lid = segment(p, vec2(-5.1, -4.25), vec2(5.1, -4.25)) - 1.0;
+    float handle = segment(p, vec2(-1.6, -5.75), vec2(1.6, -5.75)) - 0.95;
+    vec2 q = vec2(abs(p.x) + 0.075 * p.y, abs(p.y - 2.3)) - vec2(3.35, 3.2);
+    float body = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 1.15;
+    float slots = segment(vec2(abs(p.x), p.y), vec2(1.55, -0.15), vec2(1.35, 4.45)) - 0.64;
+    return min(min(lid, handle), max(body, -slots));
+}
+
 // IDs match GuiRenderer.Icon. Combine the geometry before applying coverage once.
 float iconDistance(int icon, vec2 p, float r) {
     switch (icon) {
@@ -106,6 +125,10 @@ float iconDistance(int icon, vec2 p, float r) {
         case 10: return moon(p, r);
         case 11: return star(p, r, true);
         case 12: return segment(vec2(p.x, abs(p.y)), vec2(-3, 0), vec2(3, 5)) - r;
+        case 13: return pencil(p);
+        case 14: return trash(p);
+        case 15: return min(segment(p, vec2(-4.9, 0), vec2(4.9, 0)), segment(p, vec2(0, -4.9), vec2(0, 4.9))) - r * 1.35;
+        case 16: return min(segment(p, vec2(-5.0, 0.5), vec2(-1.5, 4.0)), segment(p, vec2(-1.5, 4.0), vec2(5.2, -4.0))) - r * 1.4;
         default: return 16.0;
     }
 }

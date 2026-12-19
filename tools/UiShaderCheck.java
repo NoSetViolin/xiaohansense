@@ -241,7 +241,7 @@ public class UiShaderCheck {
         int icons = program("ui_icon.fsh");
         glUniformBlockBinding(icons, glGetUniformBlockIndex(icons, "MeshData"), 0);
         // Compare native pixel coverage to an 8x8 supersampled reference at fractional positions.
-        for (int id = 0; id <= 12; id++) {
+        for (int id = 0; id <= 16; id++) {
             for (int size : new int[]{16, 20, 24}) {
                 float angle = (id == 9 || id == 10) && size == 16 ? 0.47f : 0;
                 int side = size + 4;

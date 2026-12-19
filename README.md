@@ -8,20 +8,20 @@
 
 ## 安装
 
-当前主分支面向 **Minecraft 26.4**。以下是本项目用于构建和验证的版本组合。
+当前主分支仅维护 **Minecraft 26.4.1**。以下是本项目用于构建的版本组合。
 
 | 组件 | 版本 |
 | --- | --- |
-| Minecraft Java 版 | 26.4 |
+| Minecraft Java 版 | 26.4.1 |
 | [Fabric Loader](https://fabricmc.net/use/installer/) | 0.20.1 |
-| [Fabric API](https://modrinth.com/mod/fabric-api/versions) | `0.169.4+26.4` |
+| [Fabric API](https://modrinth.com/mod/fabric-api/versions) | `0.170.0+26.4.1` |
 | Java | 25 |
 
-1. 在启动器里创建 Minecraft 26.4 的 Fabric 实例，确认它使用 Java 25。
-2. 将 `xiaohansense-26.4.jar` 和对应版本的 Fabric API 放进该实例的 `mods` 文件夹。如果手头只有源码，先[构建 JAR](#从源码构建)。
+1. 在启动器里创建 Minecraft 26.4.1 的 Fabric 实例，确认它使用 Java 25。
+2. 将 `xiaohansense-26.4.1.jar` 和对应版本的 Fabric API 放进该实例的 `mods` 文件夹。如果手头只有源码，先[构建 JAR](#从源码构建)。
 3. 启动游戏，在标题画面或进入世界后按 <kbd>Insert</kbd> 打开菜单。键盘没有这个键时，可在游戏的按键绑定中找到 `Open GUI` 并改键。
 
-模组元数据声明的加载范围是 `>=26.2`。当前构建针对 26.4，其他游戏版本的二进制兼容性需要单独验证。
+模组元数据声明的加载范围是 `>=26.2`。当前二进制仅针对 Minecraft 26.4.1 构建和维护，其他游戏版本的兼容性需要单独验证。
 
 ## 菜单操作
 
@@ -31,6 +31,7 @@
 | 浏览和切换 | 每页最多显示 4 × 4 张卡片。在卡片区用滚轮翻页，左键点击卡片启停模块，右键打开详细设置。 |
 | 收藏常用模块 | 点击详情页右上角的星标，之后从左侧 `Favorites` 进入。 |
 | 调整菜单外观 | 点击左下角头像，在 `Menu Scale` 选择 100% 或 125%。点击 `Style` 旁的日月图标切换深浅主题，点击色块调整强调色。 |
+| 创建和管理档案 | 点击左下角头像中的 `Profile`。输入名称并点加号创建当前设置快照；点击其他档案切换，点击当前档案保存。每行右侧图标分别用于重命名和删除。详见[档案说明](docs/profiles.md)。 |
 | 暂时收起菜单 | 按 <kbd>Insert</kbd> 隐藏整个菜单。再次打开时保留当前页面、搜索词、滚动位置和未完成的编辑。 |
 | 逐层返回 | 按 <kbd>Esc</kbd> 关闭当前弹层或返回上一页。 |
 
@@ -60,7 +61,7 @@
 | Windows PowerShell | `.\gradlew.bat build` |
 | macOS / Linux | `sh ./gradlew build` |
 
-构建完成后，模组文件位于 `build/libs/xiaohansense-26.4.jar`。版本配置见 [gradle/libs.versions.toml](gradle/libs.versions.toml)。
+构建完成后，模组文件位于 `build/libs/xiaohansense-26.4.1.jar`。版本配置见 [gradle/libs.versions.toml](gradle/libs.versions.toml)。
 
 ## 文档与反馈
 

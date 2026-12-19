@@ -415,7 +415,8 @@ public final class ProfileMenuCheck implements ClientModInitializer {
     }
 
     private double popupY() {
-        return Math.min(profile.y + profile.height / 2 - theme.scale(74), mc.getWindow().getHeight() - theme.scale(156));
+        return Math.max(0, Math.min(profile.y + (profile.height - theme.scale(180)) / 2,
+            mc.getWindow().getHeight() - theme.scale(188)));
     }
 
     private void popupClick(double x, double y) {

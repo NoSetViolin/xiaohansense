@@ -6,9 +6,6 @@
 package meteordevelopment.meteorclient.mixin;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.systems.hud.Hud;
-import meteordevelopment.meteorclient.systems.hud.HudElement;
-import meteordevelopment.meteorclient.systems.hud.elements.TextHud;
 import meteordevelopment.meteorclient.systems.modules.Category;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -56,31 +53,6 @@ public abstract class CrashReportMixin {
 
             }
 
-        }
-
-        if (Hud.get() != null && Hud.get().active) {
-            boolean hudActive = false;
-            for (HudElement element : Hud.get()) {
-                if (element == null || !element.isActive()) continue;
-
-                if (!hudActive) {
-                    hudActive = true;
-                    builder.append("\n[[ Active Hud Elements ]]\n");
-                }
-
-                if (!(element instanceof TextHud textHud)) builder.append(element.info.name).append("\n");
-                else {
-                    builder.append("Text\n{")
-                        .append(textHud.text.get())
-                        .append("}\n");
-                    if (textHud.shown.get() != TextHud.Shown.Always) {
-                        builder.append("(")
-                            .append(textHud.shown.get())
-                            .append(textHud.condition.get())
-                            .append(")\n");
-                    }
-                }
-            }
         }
     }
 }

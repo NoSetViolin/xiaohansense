@@ -10,7 +10,6 @@ import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.ModuleArgumentType;
 import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.settings.Setting;
-import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
@@ -55,10 +54,6 @@ public class ResetCommand extends Command {
                 ChatUtils.infoPrefix("Modules", "Reset all binds.");
                 return SINGLE_SUCCESS;
             }))
-        ).then(literal("hud").executes(_ -> {
-            Hud.get().resetToDefaultElements();
-            ChatUtils.infoPrefix("HUD", "Reset all elements.");
-            return SINGLE_SUCCESS;
-        }));
+        );
     }
 }

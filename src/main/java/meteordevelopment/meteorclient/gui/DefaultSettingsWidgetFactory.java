@@ -23,7 +23,6 @@ import meteordevelopment.meteorclient.gui.widgets.pressable.WMinus;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPlus;
 import meteordevelopment.meteorclient.renderer.Fonts;
 import meteordevelopment.meteorclient.settings.*;
-import meteordevelopment.meteorclient.systems.hud.elements.keyboard.KeyboardHud;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.FileDialogs;
 import meteordevelopment.meteorclient.utils.render.DisplayItemUtils;
@@ -77,7 +76,6 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
         factories.put(FileSetting.class, (table, setting) -> fileW(table, (FileSetting) setting));
         factories.put(FontFaceSetting.class, (table, setting) -> fontW(table, (FontFaceSetting) setting));
         factories.put(Vector3dSetting.class, (table, setting) -> vector3dW(table, (Vector3dSetting) setting));
-        factories.put(KeyboardHud.CustomKeyListSetting.class, (table, setting) -> customKeyListW(table, (KeyboardHud.CustomKeyListSetting) setting));
     }
 
     @Override
@@ -300,7 +298,8 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
     }
 
     private void blockListW(WTable table, BlockListSetting setting) {
-        selectW(table, setting, () -> mc.gui.setScreen(new BlockListSettingScreen(theme, setting)));
+        table.add(WRegistryDropdown.blocks(setting)).expandCellX().right();
+        reset(table, setting, null);
     }
 
     private void itemW(WTable table, ItemSetting setting) {
@@ -324,7 +323,8 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
     }
 
     private void entityTypeListW(WTable table, EntityTypeListSetting setting) {
-        selectW(table, setting, () -> mc.gui.setScreen(new EntityTypeListSettingScreen(theme, setting)));
+        table.add(WRegistryDropdown.entities(setting)).expandCellX().right();
+        reset(table, setting, null);
     }
 
     private void enchantmentListW(WTable table, EnchantmentListSetting setting) {
@@ -493,11 +493,6 @@ public class DefaultSettingsWidgetFactory extends SettingsWidgetFactory {
         table.row();
 
         return component;
-    }
-
-    private void customKeyListW(WTable table, KeyboardHud.CustomKeyListSetting setting) {
-        WTable wtable = table.add(theme.table()).expandX().widget();
-        KeyboardHud.fillTable(theme, wtable, setting);
     }
 
     private void fileW(WTable table, FileSetting setting) {

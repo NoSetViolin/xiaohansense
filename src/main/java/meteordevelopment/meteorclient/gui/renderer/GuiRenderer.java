@@ -342,7 +342,7 @@ public class GuiRenderer {
     /** Stable identifiers for the distance functions in ui_icon.fsh. */
     public enum Icon {
         SWORDS(0), PERSON(1), SEND(2), EYE(3), GLOBE(4), SLIDERS(5), GRID(6), STAR(7),
-        SEARCH(8), SUN(9), MOON(10), STAR_FILLED(11), BACK(12);
+        SEARCH(8), SUN(9), MOON(10), STAR_FILLED(11), BACK(12), PENCIL(13), TRASH(14), PLUS(15), CHECK(16);
 
         private final int id;
 

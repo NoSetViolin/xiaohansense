@@ -60,6 +60,14 @@ final class DynamicFont {
         return height;
     }
 
+    double getAscent() {
+        return ascent * fontScale;
+    }
+
+    boolean supports(int codePoint) {
+        return STBTruetype.stbtt_FindGlyphIndex(fontInfo, codePoint) != 0;
+    }
+
     boolean prepare(String text, int length) {
         int limit = Math.min(length, text.length());
         for (int offset = 0; offset < limit;) {

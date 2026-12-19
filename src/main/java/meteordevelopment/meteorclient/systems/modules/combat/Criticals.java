@@ -8,7 +8,6 @@ package meteordevelopment.meteorclient.systems.modules.combat;
 
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixininterface.IServerboundMovePlayerPacket;
 import meteordevelopment.meteorclient.mixininterface.IVec3;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Categories;
@@ -30,7 +29,7 @@ public class Criticals extends Module {
 
     private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
         .name("mode")
-        .description("The mode on how Criticals will function.")
+        .description("Packet modes spread spoofed position packets across client ticks.")
         .defaultValue(Mode.Packet)
         .build()
     );
@@ -50,22 +49,27 @@ public class Criticals extends Module {
         .build()
     );
 
-    private final Setting<Double> extraHeight = sgMace.add(new DoubleSetting.Builder()
-        .name("additional-height")
-        .description("The amount of additional height to spoof. More height means more damage.")
-        .defaultValue(0.0)
-        .min(0)
-        .sliderRange(0, 100)
-        .visible(mace::get)
-        .build()
-    );
-
     private ServerboundAttackPacket attackPacket;
     private ServerboundPunchPacket swingPacket;
     private boolean sendPackets;
     private int sendTimer;
     private double lastY;
     private boolean waitingForPeak;
+    private double[] packetHeights;
+    private int packetIndex;
+    private double packetBaseY;
+    private boolean suppressMovementPackets;
+    private boolean sendingSpoofPacket;
+    private boolean sendingQueuedPackets;
+    private final Setting<Double> extraHeight = sgMace.add(new DoubleSetting.Builder()
+        .name("additional-height")
+        .description("Additional height used by the Mace packet sequence.")
+        .defaultValue(0.0)
+        .min(0)
+        .sliderRange(0, 100)
+        .visible(mace::get)
+        .build()
+    );
 
     public Criticals() {
         super(Categories.Combat, "criticals", "Performs critical attacks when you hit your target.");
@@ -79,17 +83,29 @@ public class Criticals extends Module {
         sendTimer = 0;
         lastY = 0;
         waitingForPeak = false;
+        packetHeights = null;
+        packetIndex = 0;
+        suppressMovementPackets = false;
+        sendingSpoofPacket = false;
+        sendingQueuedPackets = false;
     }
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
+        if (event.packet instanceof ServerboundMovePlayerPacket movePacket && movePacket.hasPosition()
+            && suppressMovementPackets && !sendingSpoofPacket) {
+            event.cancel();
+            return;
+        }
+
+        if (sendingQueuedPackets) return;
+
         if (event.packet instanceof ServerboundAttackPacket(int entityId)) {
             if (mace.get() && mc.player.getMainHandItem().getItem() instanceof MaceItem) {
-                if (mc.player.isFallFlying()) return;
+                if (mc.player.isFallFlying() || !mc.player.onGround()) return;
 
-                sendPacket(0);
-                sendPacket(1.501 + extraHeight.get());
-                sendPacket(0);
+                if (!sendPackets) beginPacketCrit((ServerboundAttackPacket) event.packet, 0, 1.501 + extraHeight.get(), 0);
+                event.cancel();
             } else {
                 if (skipCrit()) return;
 
@@ -99,51 +115,81 @@ public class Criticals extends Module {
                     return;
 
                 switch (mode.get()) {
-                    case Packet -> {
-                        sendPacket(0.0625);
-                        sendPacket(0);
-                    }
-                    case UpdatedNCP -> {
-                        sendPacket(0.0000008);
-                        sendPacket(0);
-                    }
-                    case OldNCP -> {
-                        sendPacket(0.11);
-                        sendPacket(0.1100013579);
-                        sendPacket(0.0000013579);
+                    case Packet, UpdatedNCP, OldNCP -> {
+                        if (!sendPackets) {
+                            switch (mode.get()) {
+                                case Packet -> beginPacketCrit((ServerboundAttackPacket) event.packet, 0.0625, 0);
+                                case UpdatedNCP -> beginPacketCrit((ServerboundAttackPacket) event.packet, 0.0000008, 0);
+                                case OldNCP -> beginPacketCrit((ServerboundAttackPacket) event.packet, 0.11, 0.1100013579, 0.0000013579);
+                                default -> { }
+                            }
+                            event.cancel();
+                        } else {
+                            event.cancel();
+                        }
                     }
                     case Jump, MiniJump -> {
                         if (!sendPackets) {
-                            sendPackets = true;
-                            attackPacket = (ServerboundAttackPacket) event.packet;
-
                             if (mode.get() == Mode.Jump) {
-                                mc.player.jumpFromGround();
-                                waitingForPeak = true;
-                                lastY = mc.player.getY();
+                                beginJumpCrit((ServerboundAttackPacket) event.packet);
                             } else {
+                                sendPackets = true;
+                                attackPacket = (ServerboundAttackPacket) event.packet;
+                                waitingForPeak = false;
                                 ((IVec3) mc.player.getDeltaMovement()).meteor$setY(0.25);
                                 sendTimer = 4;
                             }
+                            event.cancel();
+                        } else {
                             event.cancel();
                         }
                     }
                 }
             }
-        } else if (event.packet instanceof ServerboundPunchPacket serverboundPunchPacket && mode.get() != Mode.Packet) {
-            if (skipCrit()) return;
-
+        } else if (event.packet instanceof ServerboundPunchPacket serverboundPunchPacket) {
             if (sendPackets && swingPacket == null) {
                 swingPacket = serverboundPunchPacket;
                 event.cancel();
-            }
+            } else if (skipCrit()) return;
         }
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
+        suppressMovementPackets = false;
         if (sendPackets) {
-            if (mode.get() == Mode.Jump && waitingForPeak) {
+            if (packetHeights != null) {
+                suppressMovementPackets = true;
+                sendingSpoofPacket = true;
+                try {
+                    double height = packetHeights[packetIndex++];
+                    mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(
+                        mc.player.getX(), packetBaseY + height, mc.player.getZ(), false, false
+                    ));
+                } finally {
+                    sendingSpoofPacket = false;
+                }
+
+                if (packetIndex >= packetHeights.length) {
+                    if (attackPacket != null && swingPacket != null) {
+                        sendingQueuedPackets = true;
+                        try {
+                            mc.getConnection().send(attackPacket);
+                            mc.getConnection().send(swingPacket);
+                        } finally {
+                            sendingQueuedPackets = false;
+                        }
+                    }
+                    attackPacket = null;
+                    swingPacket = null;
+                    packetHeights = null;
+                    packetIndex = 0;
+                    sendPackets = false;
+                }
+                return;
+            }
+
+            if (waitingForPeak) {
                 double currentY = mc.player.getY();
                 if (currentY <= lastY) {
                     waitingForPeak = false;
@@ -156,6 +202,7 @@ public class Criticals extends Module {
             if (sendTimer <= 0) {
                 if (attackPacket == null || swingPacket == null) {
                     sendPackets = false;
+                    waitingForPeak = false;
                     return;
                 }
                 mc.getConnection().send(attackPacket);
@@ -165,20 +212,29 @@ public class Criticals extends Module {
                 swingPacket = null;
 
                 sendPackets = false;
+                waitingForPeak = false;
             } else {
                 sendTimer--;
             }
         }
     }
 
-    private void sendPacket(double height) {
-        double x = mc.player.getX();
-        double y = mc.player.getY();
-        double z = mc.player.getZ();
+    private void beginPacketCrit(ServerboundAttackPacket packet, double... heights) {
+        sendPackets = true;
+        attackPacket = packet;
+        swingPacket = null;
+        packetHeights = heights;
+        packetIndex = 0;
+        packetBaseY = mc.player.getY();
+        waitingForPeak = false;
+    }
 
-        ServerboundMovePlayerPacket packet = new ServerboundMovePlayerPacket.Pos(x, y + height, z, false, false);
-        ((IServerboundMovePlayerPacket) packet).meteor$setTag(1337);
-        mc.player.connection.send(packet);
+    private void beginJumpCrit(ServerboundAttackPacket packet) {
+        sendPackets = true;
+        attackPacket = packet;
+        waitingForPeak = true;
+        mc.player.jumpFromGround();
+        lastY = mc.player.getY();
     }
 
     private boolean skipCrit() {

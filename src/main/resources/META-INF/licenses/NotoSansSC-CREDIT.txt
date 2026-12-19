@@ -1,0 +1,8 @@
+Noto Sans SC SemiBold CJK fallback
+
+Source font: Google Fonts, ofl/notosanssc/NotoSansSC[wght].ttf
+Source revision: https://github.com/google/fonts/commit/2894aab31764f10f29c421bdfd2340d3b382d384
+Source file Git blob: fb0637bafbcd804fe32152370a1225990745b4bc
+Copyright: 2014-2021 Adobe
+
+This bundled derivative is instantiated at weight 600 and subset for Chinese UI and profile names. It includes CJK radicals, punctuation, Extension A, unified ideographs, compatibility ideographs, and fullwidth punctuation. The font remains under the SIL Open Font License 1.1. See NotoSansSC-OFL.txt.

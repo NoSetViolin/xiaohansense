@@ -48,10 +48,22 @@ public abstract class CameraMixin implements ICamera {
     @Shadow private Entity entity;
     @Shadow protected abstract void setPosition(Vec3 position);
 
+    @Inject(method = "alignWithEntity", at = @At("HEAD"))
+    private void prepareThirdPersonTransition(float partialTicks, CallbackInfo ci) {
+        Modules.get().get(ThirdPersonPlus.class).prepareCamera();
+    }
+
+    @Inject(method = "reset", at = @At("HEAD"))
+    private void clearThirdPersonTransition(CallbackInfo ci) {
+        Modules.get().get(ThirdPersonPlus.class).clearCamera();
+        this.detached = false;
+    }
+
     @Inject(method = "alignWithEntity", at = @At(value = "FIELD",
         target = "Lnet/minecraft/client/Camera;detached:Z", opcode = 181, shift = At.Shift.AFTER))
     private void applyThirdPersonAnchor(float partialTicks, CallbackInfo ci) {
         setPosition(Modules.get().get(ThirdPersonPlus.class).updateAnchor((Camera) (Object) this, entity));
+        this.detached = !MeteorClient.mc.options.getCameraType().isFirstPerson();
     }
 
     @ModifyExpressionValue(method = "calculateFov", at = @At(value = "INVOKE", target = "Ljava/lang/Integer;intValue()I"))
@@ -68,7 +80,7 @@ public abstract class CameraMixin implements ICamera {
     private float modifyGetMaxZoom(float cameraDist) {
         if (Modules.get().get(Freecam.class).isActive()) return 0;
         ThirdPersonPlus thirdPerson = Modules.get().get(ThirdPersonPlus.class);
-        if (thirdPerson.thirdPerson()) return thirdPerson.distance.get().floatValue();
+        if (thirdPerson.thirdPerson()) return thirdPerson.cameraDistance();
 
         CameraTweaks cameraTweaks = Modules.get().get(CameraTweaks.class);
         return cameraTweaks.isActive() ? (float) cameraTweaks.distance : cameraDist;
@@ -78,7 +90,7 @@ public abstract class CameraMixin implements ICamera {
     private void onGetMaxZoom(float cameraDist, CallbackInfoReturnable<Float> cir) {
         ThirdPersonPlus thirdPerson = Modules.get().get(ThirdPersonPlus.class);
         if (thirdPerson.thirdPerson()) {
-            if (thirdPerson.clip.get()) cir.setReturnValue(thirdPerson.distance.get().floatValue());
+            if (thirdPerson.clip.get()) cir.setReturnValue(thirdPerson.cameraDistance());
             return;
         }
         if (Modules.get().get(CameraTweaks.class).clip()) {

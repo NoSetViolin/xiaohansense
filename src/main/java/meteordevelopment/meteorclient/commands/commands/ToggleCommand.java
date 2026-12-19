@@ -8,7 +8,6 @@ package meteordevelopment.meteorclient.commands.commands;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.ModuleArgumentType;
-import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.commands.suggestions.SuggestionContext;
@@ -25,14 +24,12 @@ public class ToggleCommand extends Command {
                 .then(literal("on")
                     .executes(_ -> {
                         Modules.get().getAll().forEach(Module::enable);
-                        Hud.get().active = true;
                         return SINGLE_SUCCESS;
                     })
                 )
                 .then(literal("off")
                     .executes(_ -> {
                         Modules.get().getActive().forEach(Module::toggle);
-                        Hud.get().active = false;
                         return SINGLE_SUCCESS;
                     })
                 )
@@ -60,23 +57,6 @@ public class ToggleCommand extends Command {
                             m.disable();
                             m.sendToggledMsg();
                         }
-                        return SINGLE_SUCCESS;
-                    })
-                )
-            )
-            .then(literal("hud")
-                .executes(_ -> {
-                    Hud.get().active = !(Hud.get().active);
-                    return SINGLE_SUCCESS;
-                })
-                .then(literal("on")
-                    .executes(_ -> {
-                        Hud.get().active = true;
-                        return SINGLE_SUCCESS;
-                    })
-                ).then(literal("off")
-                    .executes(_ -> {
-                        Hud.get().active = false;
                         return SINGLE_SUCCESS;
                     })
                 )

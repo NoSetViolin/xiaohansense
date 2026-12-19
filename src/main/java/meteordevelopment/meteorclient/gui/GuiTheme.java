@@ -258,6 +258,10 @@ public abstract class GuiTheme implements ISerializable<GuiTheme> {
         settingsFactory.addEditor(table, setting);
     }
 
+    public boolean hasSettingEditor(Setting<?> setting) {
+        return settingsFactory.hasFactory(setting);
+    }
+
     // Screens
 
     public TabScreen modulesScreen() {

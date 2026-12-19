@@ -2,7 +2,9 @@
 
 UI 现在使用独立的 SDF 形状管线，在 Minecraft 的 GPU 抽象上提交绘制。模块逻辑、设置持久化和鼠标命中区域沿用现有实现。
 
-## 26.4 正式版兼容范围
+## 当前维护版本
+
+当前仅维护 Minecraft 26.4.1，使用 Fabric Loader 0.20.1 和 Fabric API 0.170.0+26.4.1。以下早期渲染迁移记录保留其原始 26.4 验证范围。
 
 本次从上游 `master`（`46e18de44`）选取功能修复，最后按 #6877（`2e31b48f1`）适配 26.4 接口。构建使用 Fabric Loader 0.20.1 和 Fabric API 0.169.4+26.4。元数据中的 `>=26.2` 是加载条件，本次实机验证针对 26.4 正式版。
 
@@ -35,7 +37,7 @@ UI 现在使用独立的 SDF 形状管线，在 Minecraft 的 GPU 抽象上提�
 
 ## 菜单图标与 HiDPI
 
-左侧六个分类、全部模块、收藏和详情页的返回箭头均使用 `GuiRenderer.icon(...)`。详情页分类与收藏星标复用导航图标的矢量轮廓。主菜单、详情页、调色板和账户弹层共用日月图标。按 16×16 网格设计的导航图标在 100% 和 125% 时主描边约为 1.56 和 1.95 个窗口像素，小窗口下适度加粗。保留原有命中区、强调色、旋转与淡入淡出。
+左侧六个分类、全部模块、收藏和详情页的返回箭头均使用 `GuiRenderer.icon(...)`。详情页分类与收藏星标复用导航图标的矢量轮廓。主菜单、详情页、调色板和账户弹层共用日月图标。按 16×16 网格设计的导航图标在 100% 和 125% 时主描边约为 1.56 和 1.95 个窗口像素，小窗口下适度加粗。账户菜单中的重命名铅笔、删除桶、加号和确认勾也使用同一 SDF 图标管线，增粗主笔画并在弹层中居中。保留原有命中区、强调色、旋转与淡入淡出。
 
 `ui_icon.fsh` 复用 `UiShapeRenderer` 顶点格式，每个图标只提交一个四边形。片元着色器在旋转后的局部坐标中计算屏幕像素大小，四点子像素采样后一次合成覆盖率。连续图标共享批次，无需图标纹理或额外离屏缓冲。
 
@@ -53,6 +55,7 @@ UI 现在使用独立的 SDF 形状管线，在 Minecraft 的 GPU 抽象上提�
 
 - `Menu Scale` 通过原有 `ui-size` 配置在 100% 与 125% 之间切换，主菜单、详情页和关联 HUD 继续实时更新。底部原缩放控件和命中区已移除。
 - `Style` 的太阳或月亮切换深浅主题，圆形扩散从该图标开始。右侧色块打开[调色板](color-picker.md)，修改并保存独立的 `menu-accent`，初始颜色为 `#548AFF`。主题切换不会重置该颜色。模块卡片维持灰阶。
+- `Profile` 在账户弹层旁展开 Presets 卡片。输入框和加号创建当前设置的快照。点击其他行切换，点击当前行保存，右侧铅笔和垃圾桶负责重命名与删除。卡片按名称与档案数调整大小，长列表在卡片内裁切并滚动，详见[档案使用说明](profiles.md)。
 
 `ProfileAvatar` 在世界中使用当前玩家的 `getSkin()`，在标题界面异步读取当前账户资料和客户端皮肤缓存。加载中或失败时使用该 UUID 对应的默认皮肤。两个圆形头像均在游戏纹理上用最近邻采样正脸和帽层，按 64×64 或 64×32 的比例计算 UV。每次绘制从客户端取得当前纹理视图，换肤或资源重载后不持有旧 GPU 资源，无需写入额外的皮肤文件。
 
@@ -60,12 +63,14 @@ UI 现在使用独立的 SDF 形状管线，在 Minecraft 的 GPU 抽象上提�
 
 - `WModuleTabs` 按顺序显示有可见设置的组。标签栏根据字体实测宽度安排图标、文字和间隔。空间不足时优先保留名称，仍放不下时可用两侧方向按钮或滚轮切换。切组时正文回到顶部，动态更新保留仍可用的当前组。无可见设置时直接显示 Module。
 - `ModuleSettings` 按原设置顺序排版。连续颜色每行最多三个，连续数值滑杆每行最多两个，长标题自适应。数值支持直接编辑，悬停时左侧图标变成重置入口。颜色项左键打开[模态调色板](color-picker.md)，右键重置。列表、文本、坐标、下拉和扩展类型继续复用设置工厂及其校验与回调。
-- 下拉框收起时以文字和箭头显示当前值，展开时用对勾标记选中项。弹出列表优先接收点击，即使选项超出正文范围或覆盖固定标签和其他设置，也不会触发下层操作。
+- Xray 的 Whitelist 和 ESP 的 Entities 等方块、实体列表使用同一个双列下拉菜单。外观参考 [Hitboxes 和 Prefer 的下拉控件](https://github.com/Fdiue/neverlose-last/blob/ed68d3bd09dded38df3e4ccdeca2edd5d01eae67/examples/example_win32_directx11/neverlose_menu.cpp#L155-L175)。收起时显示名称摘要，多项选择附带数量。展开时浮层右边缘对齐控件，优先向下，空间不足时向上。保留详情页和滚动位置，Esc 或点击外侧收起。
+- 左右列独立滚动，单击左侧整行加入，单击右侧整行移除，可连续多选。名称和搜索使用游戏本地化名称，也可搜索注册 ID。物品图标仅为可见行按需创建。实体按类别分组，Select all 和 Clear 只操作相应列里匹配搜索的同组实体。方块沿用各设置的过滤条件，旗帜与挂墙版本联动。
+- 单选下拉框收起时以文字和箭头显示当前值，展开时用对勾标记选中项。弹出列表优先接收点击，即使选项超出正文范围或覆盖固定标签和其他设置，也不会触发下层操作。
 - 末尾的 Module 标签保留快捷键、释放切换、通知偏好、配置复制与粘贴，以及模块原有的自定义操作。设置内容独立滚动，标题与标签保持固定。
 
-Meteor 主题下的菜单文字统一使用内置 Google Sans Bold，包括主菜单、模块详情、子设置页、品牌文字和辅助提示。字体文件来自 Google 官方 `googlefonts/googlesans` 的 `v14.000` 发布包，使用未经修改的静态 `GoogleSans-Bold.ttf`，OFL 许可和商标说明随字体一并打包。中文优先选择系统中的粗体中文回退字体，没有粗体时回退到常规中文字形。HUD 保留独立字体偏好。标题、正文和辅助文字使用不同字号；文字测量与渲染使用相同字体和缩放。
+Meteor 主题下的菜单文字统一使用内置 Google Sans Bold，包括主菜单、模块详情、子设置页、品牌文字和辅助提示。字体文件来自 Google 官方 `googlefonts/googlesans` 的 `v14.000` 发布包，使用未经修改的静态 `GoogleSans-Bold.ttf`，OFL 许可和商标说明随字体一并打包。Google Sans 不含汉字字形，因此客户端同时打包 Google Fonts 的 Noto Sans SC 半粗体子集。中文由 Noto Sans SC 绘制，英文和数字仍由 Google Sans 绘制。Noto 字体由可变字体实例化为 600 字重，并保留源字体在中日韩统一表意文字基本区和扩展 A 区中提供的字形。许可及来源记录随字体一并打包。现代 GUI 使用自定义字体渲染器，不回退到 Minecraft 字体。标题、正文和辅助文字使用不同字号；文字测量与渲染使用相同字体和缩放。
 
-主菜单移除了 Save 按钮，搜索栏扩展为 322×34 的胶囊形状，填充和描边均使用高度一半的圆角。详情页沿用太阳和月亮的主题切换交互，图标使用无底样式，保留 34×34 的命中区。
+主菜单不再提供原来的 Save 按钮，当前设置由 Profile 卡片创建快照或点击已选档案保存。搜索栏扩展为 322×34 的胶囊形状，填充和描边均使用高度一半的圆角。详情页沿用太阳和月亮的主题切换交互，图标使用无底样式，保留 34×34 的命中区。
 
 主题切换使用约 480ms 的圆形扩散。`UiThemeReveal` 在菜单完整绘制后保存旧主题画面，然后应用新主题；`ui_reveal.fsh` 只在不断扩大的圆形之外保留旧画面，圆心对应按钮中心，最终覆盖菜单最远角落。遮罩沿窗口圆角裁剪，文字、卡片和导航栏一起过渡。连续点击从当前合成画面重新扩散；动画结束、屏幕关闭、窗口移动或缩放时释放快照纹理。关闭 `ui-animations` 后立即切换。主题选择会自动持久化。
 
@@ -85,17 +90,21 @@ Meteor 主题的 General 设置新增：
 用 JDK 25 完成离线构建后，可在隔离客户端中逐像素复查淡入淡出。该夹具使用固定底色和 1280×800 窗口，不需要存档。
 
 ```powershell
-./tools/check-color-picker.ps1 -MinecraftHome $MinecraftHome -Version '26.4-Fabric_0.20.1' -JavaHome $env:JAVA_HOME -Fixture MenuFadeCheck -Backend vulkan
+./tools/check-color-picker.ps1 -MinecraftHome $MinecraftHome -Version '26.4.1-Fabric_0.20.1' -JavaHome $env:JAVA_HOME -Fixture MenuFadeCheck -Backend vulkan
 ```
 
 `MenuFadeCheck` 在 0%、25%、50%、75%、100% 截取真实帧缓冲，覆盖主菜单、搜索光标与原生物品、账户弹层、缩放列表、多层嵌套、详情页、中英文提示、调色板和整组隐藏。对固定布局逐像素比较各进度与两端画面的插值，对同时移动的弹层检测原阴影内边界，并检查稳态纹理释放。将后端改为 `opengl` 可复查另一条路径。确认 `RunDirectory` 下的 `menu-fade.ok`、截图、实际后端日志、正常退出和无失败标记。`tools/check-ui-shaders.ps1` 还会单独检查背景纹理方向、边缘采样和混合时的 Alpha。
 
 `ProfileMenuCheck` 通过客户端键盘处理器检查首帧前的 26 个字母、Ins 按下与重复事件、隐藏与恢复、连续反向切换，以及 Esc 返回路径。覆盖翻页、搜索框、账户弹层、模块分组、快捷键录制、拖动和调色板未完成的 HEX 编辑。
 
+`ProfileManagerCheck` 覆盖档案增删改、手动保存、切换、整行滚动、跨行松开、删除确认、中文混排、逐参数文件和损坏文件拒绝。操作说明与回归命令见[档案及菜单入口排查](profiles.md)。
+
+双列选择器使用 `tools/check-color-picker.ps1 -Fixture RegistryDropdownCheck`，传入与下方示例相同的安装、版本和 JDK 参数。可加 `-Language zh_cn` 查看中文名称，加 `-WorldSource <测试世界目录>` 复制存档并检查 Ins 恢复。检查运行目录中的 `dropdown.ok`、两页截图、小窗口截图及退出日志。
+
 账户菜单实机检查沿用调色板的隔离启动脚本，传入完整 Fabric 安装、版本目录名和 JDK 25。默认在标题界面检查，附加 `-WorldSource <测试世界目录>` 可复制单人世界并验证玩家实际使用的皮肤纹理。默认夹具仍为 `ColorPickerCheck`。
 
 ```powershell
-./tools/check-color-picker.ps1 -MinecraftHome $MinecraftHome -Version '26.4-Fabric_0.20.1' -JavaHome $env:JAVA_HOME -Fixture ProfileMenuCheck -Backend vulkan
+./tools/check-color-picker.ps1 -MinecraftHome $MinecraftHome -Version '26.4.1-Fabric_0.20.1' -JavaHome $env:JAVA_HOME -Fixture ProfileMenuCheck -Backend vulkan
 ```
 
 将 `-Backend` 改为 `opengl` 可复查另一后端。检查脚本返回的 `RunDirectory` 中的 `profile-menu.ok`、实机截图与上级目录的 `stdout.log`，确认实际后端、正常退出和无失败标记。夹具会检查底栏原缩放入口已移除、弹层输入隔离、两档缩放、主题扩散、强调色持久化和小窗口降级，并在客户端内存中生成不对称的测试皮肤，逐像素核对两处头像的脸部方向和帽层。

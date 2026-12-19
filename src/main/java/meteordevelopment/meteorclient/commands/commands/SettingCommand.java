@@ -15,7 +15,6 @@ import meteordevelopment.meteorclient.gui.WidgetScreen;
 import meteordevelopment.meteorclient.gui.tabs.TabScreen;
 import meteordevelopment.meteorclient.gui.tabs.Tabs;
 import meteordevelopment.meteorclient.gui.tabs.builtin.ConfigTab;
-import meteordevelopment.meteorclient.gui.tabs.builtin.HudTab;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.config.Config;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -30,18 +29,6 @@ public class SettingCommand extends Command {
 
     @Override
     public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        // Open hud screen
-        builder.then(
-            literal("hud")
-                .executes(_ -> {
-                    TabScreen screen = Tabs.get(HudTab.class).createScreen(GuiThemes.get());
-                    screen.parent = null;
-
-                    Utils.screenToOpen = screen;
-                    return SINGLE_SUCCESS;
-                })
-        );
-
         // Open config screen
         builder.then(
             literal("config")

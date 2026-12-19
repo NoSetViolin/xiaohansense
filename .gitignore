@@ -19,4 +19,8 @@ logs
 
 # Local agent instructions and documentation
 AGENTS.md
-/docs/
+/docs/*
+!/docs/criticals.md
+!/docs/lumen-lattice.md
+!/docs/auto-farm.md
+!/docs/profiles.md

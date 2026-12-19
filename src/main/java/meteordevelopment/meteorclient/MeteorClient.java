@@ -16,10 +16,6 @@ import meteordevelopment.meteorclient.gui.WidgetScreen;
 import meteordevelopment.meteorclient.gui.tabs.Tabs;
 import meteordevelopment.meteorclient.systems.Systems;
 import meteordevelopment.meteorclient.systems.config.Config;
-import meteordevelopment.meteorclient.systems.hud.screens.AddHudElementScreen;
-import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
-import meteordevelopment.meteorclient.systems.hud.screens.HudElementPresetsScreen;
-import meteordevelopment.meteorclient.systems.hud.screens.HudElementScreen;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.misc.DiscordPresence;
@@ -39,7 +35,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -176,20 +171,6 @@ public class MeteorClient implements ClientModInitializer {
     public static void toggleGui() {
         if (Utils.canCloseGui()) ((WidgetScreen) mc.gui.screen()).toggleHide();
         else if (Utils.canOpenGui() && !WidgetScreen.restoreMenu()) Tabs.get().getFirst().openScreen(GuiThemes.get());
-    }
-
-    // Hide HUD
-
-    public static boolean shouldHideHud() {
-        if (!GuiThemes.get().hideHUD()) return false;
-
-        Screen screen = mc.gui.screen();
-        if (!(screen instanceof WidgetScreen)) return false;
-
-        return !(screen instanceof HudEditorScreen)
-            && !(screen instanceof AddHudElementScreen)
-            && !(screen instanceof HudElementScreen)
-            && !(screen instanceof HudElementPresetsScreen);
     }
 
     public static Identifier identifier(String path) {

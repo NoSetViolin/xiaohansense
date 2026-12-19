@@ -47,6 +47,7 @@ public class ThirdPersonPlusGameCheck implements ClientModInitializer {
                 var server = mc.getSingleplayerServer();
                 for (String command : new String[] {
                     "gamemode creative CameraCheck", "tp CameraCheck 0 100 0 0 0",
+                    "item replace entity CameraCheck armor.head with minecraft:iron_helmet",
                     "fill -12 99 -12 12 99 12 minecraft:stone",
                     "fill -3 100 -3 3 106 -3 minecraft:stone",
                     "time set noon", "weather clear"
@@ -63,22 +64,35 @@ public class ThirdPersonPlusGameCheck implements ClientModInitializer {
             });
             System.out.println("PASS: 3rd Person+ camera assertions");
         }
-        if (frame == 130) {
+        if (frame == 103 || frame == 109 || frame == 145 || frame == 163 || frame == 166 || frame == 169) {
+            int sample = frame;
+            Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+                try (image) { image.writeToFile(Path.of((sample < 160 ? "opening-" : "closing-") + sample + ".png")); }
+                catch (Exception failure) { throw new RuntimeException(failure); }
+            });
+        }
+        if (frame == 160) Modules.get().get(ThirdPersonPlus.class).toggle();
+        if (frame == 175) {
+            require(mc.options.getCameraType() == CameraType.FIRST_PERSON, "real-time close restores first person");
+            double finishEyeDistance = mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition());
+            require(finishEyeDistance < 0.02, "real-time close arrives at eye position: " + finishEyeDistance);
             Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
                 try (image) {
                     image.writeToFile(Path.of("third-person-plus.png"));
                     Files.writeString(Path.of("third-person-plus.ok"),
-                        "PASS: immediate third-person enable/first-person disable from every perspective, "
+                        "PASS: 1500ms eased opening, 300ms linear return, continuous reversal, "
                             + "camera height/distance/front/back/FOV, first-person isolation, collision, "
                             + "trailing/cap/teleport/perspective reset, CameraTweaks/Freecam/Zoom priority, disable restore.\n");
+                    mc.stop();
                 } catch (Exception failure) { throw new RuntimeException(failure); }
             });
         }
-        if (frame == 150) mc.stop();
     }
 
     private void runAssertions() throws Exception {
         Camera camera = mc.gameRenderer.mainCamera();
+        require(mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.IRON_HELMET),
+            "helmet fixture is equipped");
         Method align = Camera.class.getDeclaredMethod("alignWithEntity", float.class);
         align.setAccessible(true);
         Method calculateFov = Camera.class.getDeclaredMethod("calculateFov", float.class);
@@ -92,10 +106,19 @@ public class ThirdPersonPlusGameCheck implements ClientModInitializer {
             module.toggle();
             require(mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK,
                 "enable immediately switches to rear third person from " + initial);
-            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            align.invoke(mc.gameRenderer.mainCamera(), 1f);
+            Field start = ThirdPersonPlus.class.getDeclaredField("transitionStart");
+            start.setAccessible(true);
+            start.setLong(module, System.nanoTime() - 1_500_000_000L);
+            module.prepareCamera();
+            align.invoke(mc.gameRenderer.mainCamera(), 1f);
             module.toggle();
+            require(mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK,
+                "disable keeps third person while camera returns, initial " + initial);
+            start.setLong(module, System.nanoTime() - 300_000_000L);
+            align.invoke(camera, 1f);
             require(mc.options.getCameraType() == CameraType.FIRST_PERSON,
-                "disable immediately switches to first person, regardless of initial " + initial);
+                "disable switches to first person after camera arrives, initial " + initial);
         }
         mc.player.setYRot(0);
         mc.player.setXRot(0);
@@ -109,6 +132,58 @@ public class ThirdPersonPlusGameCheck implements ClientModInitializer {
         module.height.set(2.0);
         module.distance.set(6.0);
         module.fov.set(100);
+        Field openingStart = ThirdPersonPlus.class.getDeclaredField("transitionStart");
+        openingStart.setAccessible(true);
+        align.invoke(camera, 1f);
+        near(camera.position().distanceTo(eye), 0, "opening begins at eye");
+        near(module.selfModelAlpha(), 0, "self model hidden at opening start");
+        openingStart.setLong(module, System.nanoTime() - 300_000_000L);
+        align.invoke(camera, 1f);
+        require(Math.abs((eye.z - camera.position().z) / 6 - 0.83222784) < 0.03, "ease-out midpoint");
+        require(Math.abs((camera.position().y - eye.y) / 2 - 0.83222784) < 0.03, "height shares easing");
+        openingStart.setLong(module, System.nanoTime() - 1_500_000_000L);
+        align.invoke(camera, 1f);
+        near(eye.z - camera.position().z, 6, "opening completes at 1500 ms");
+        setPosition.invoke(camera, eye.add(0, 0, -1.5));
+        require(module.selfModelAlpha() > 0.2f && module.selfModelAlpha() < 0.4f, "self model fades near camera");
+        setPosition.invoke(camera, eye);
+        near(module.selfModelAlpha(), 0, "self model hidden at eye");
+        align.invoke(camera, 1f);
+        module.toggle();
+        require(!module.isActive(), "disable immediately updates module status");
+        require(mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK, "closing retains third person until arrival");
+        align.invoke(camera, 1f);
+        near(eye.z - camera.position().z, 6, "closing starts without snapping");
+        near(camera.position().y - eye.y, 2, "closing starts at configured height");
+        for (int ms : new int[] {75, 150, 225}) {
+            openingStart.setLong(module, System.nanoTime() - ms * 1_000_000L);
+            align.invoke(camera, 1f);
+            double remaining = 1 - ms / 300.0;
+            require(Math.abs((eye.z - camera.position().z) / 6 - remaining) < 0.02, "linear distance at " + ms);
+            require(Math.abs((camera.position().y - eye.y) / 2 - remaining) < 0.02, "linear height at " + ms);
+            require(Math.abs(module.baseFov(60) - (60 + 40 * remaining)) <= 1, "linear FOV at " + ms);
+        }
+        double closingDistance = eye.z - camera.position().z;
+        module.toggle();
+        align.invoke(camera, 1f);
+        near(eye.z - camera.position().z, closingDistance, "reverse closing without positional jump");
+        openingStart.setLong(module, System.nanoTime() - 1_500_000_000L);
+        align.invoke(camera, 1f);
+        module.toggle();
+        align.invoke(camera, 1f);
+        openingStart.setLong(module, System.nanoTime() - 280_000_000L);
+        align.invoke(camera, 1f);
+        require(mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK, "still returning at 280 ms");
+        near(module.selfModelAlpha(), 0, "self model hidden near end of return");
+        openingStart.setLong(module, System.nanoTime() - 300_000_000L);
+        align.invoke(camera, 1f);
+        require(mc.options.getCameraType() == CameraType.FIRST_PERSON, "closing completes at 300 ms");
+        near(camera.position().distanceTo(eye), 0, "closing arrives at eye");
+        near((float) calculateFov.invoke(camera, 1f), nativeFov, "closing restores native FOV");
+        module.toggle();
+        align.invoke(camera, 1f);
+        openingStart.setLong(module, System.nanoTime() - 1_500_000_000L);
+        align.invoke(camera, 1f);
         mc.options.setCameraType(CameraType.FIRST_PERSON);
         align.invoke(camera, 1f);
         near(camera.position().distanceTo(eye), 0, "first-person position isolation");
@@ -193,8 +268,10 @@ public class ThirdPersonPlusGameCheck implements ClientModInitializer {
         mc.player.setYRot(0);
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         module.toggle();
-        require(mc.options.getCameraType() == CameraType.FIRST_PERSON, "disable restores first-person perspective");
         align.invoke(camera, 1f);
+        openingStart.setLong(module, System.nanoTime() - 300_000_000L);
+        align.invoke(camera, 1f);
+        require(mc.options.getCameraType() == CameraType.FIRST_PERSON, "disable restores first-person perspective");
         near(camera.position().distanceTo(eye), 0, "disable restores position");
         module.toggle();
         module.height.set(1.0);

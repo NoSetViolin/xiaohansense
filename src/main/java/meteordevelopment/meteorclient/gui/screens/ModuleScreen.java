@@ -63,6 +63,14 @@ public class ModuleScreen extends WidgetScreen {
         panel = add(new WModulePanel()).widget();
     }
 
+    /** Rebuild the current module page after a profile is applied without changing its selected group. */
+    public void refreshAfterProfileSwitch() {
+        if (panel != null) {
+            panel.refreshContent();
+            invalidate();
+        }
+    }
+
     @Override
     public void tick() {
         super.tick();

@@ -48,8 +48,8 @@ public class Fonts {
         if (uiBoldRenderer == null) {
             try {
                 FontFace face = new BuiltinFontFace(new FontInfo("Google Sans", FontInfo.Type.Bold), "Google Sans Bold");
-                uiBoldRenderer = new CustomTextRenderer(face, findCjkFallback(FontInfo.Type.Bold));
-                MeteorClient.LOG.info("Menu font: Google Sans (Bold), bundled");
+                uiBoldRenderer = new CustomTextRenderer(face, bundledCjkFallback(), false);
+                MeteorClient.LOG.info("Menu font: Google Sans Bold with bundled Noto Sans SC SemiBold for Chinese.");
             } catch (Exception e) {
                 MeteorClient.LOG.error("Failed to load bundled Google Sans Bold", e);
                 uiBoldRenderer = createUiRenderer(FontInfo.Type.Bold);
@@ -73,13 +73,17 @@ public class Fonts {
             }
         }
         try {
-            CustomTextRenderer renderer = new CustomTextRenderer(face, findCjkFallback());
+            CustomTextRenderer renderer = new CustomTextRenderer(face, findCjkFallback(), false);
             MeteorClient.LOG.info("Modern UI font: {} ({})", face.info.family(), type);
             return renderer;
         } catch (Exception e) {
             MeteorClient.LOG.error("Failed to load modern UI font", e);
             return RENDERER;
         }
+    }
+
+    private static FontFace bundledCjkFallback() {
+        return new BuiltinFontFace(new FontInfo("Noto Sans SC", FontInfo.Type.Bold), "NotoSansSC-SemiBold");
     }
 
     private Fonts() {

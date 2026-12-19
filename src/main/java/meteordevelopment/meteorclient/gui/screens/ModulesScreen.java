@@ -65,6 +65,11 @@ public class ModulesScreen extends TabScreen {
         panel = add(new WNeverlosePanel()).widget();
     }
 
+    /** Refresh module cards after a profile is applied while preserving search and page state. */
+    public void refreshAfterProfileSwitch() {
+        if (panel != null) panel.refreshModules();
+    }
+
     @Override
     public boolean keyPressed(@NonNull KeyEvent value) {
         if (locked) return false;

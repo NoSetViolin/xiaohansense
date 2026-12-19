@@ -266,7 +266,7 @@ To repeat with a complete installed Fabric version:
 ```powershell
 ./tools/check-night-mode-startup.ps1 `
     -MinecraftHome 'D:/PCL2CE/.minecraft' `
-    -Version '26.4-Fabric_0.20.1' `
+    -Version '26.4.1-Fabric_0.20.1' `
     -JavaHome 'C:/Program Files/Zulu/zulu-25'
 ```
 

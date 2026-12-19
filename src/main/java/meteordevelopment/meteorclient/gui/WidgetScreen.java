@@ -52,6 +52,18 @@ public abstract class WidgetScreen extends Screen {
 
     public Screen parent;
     private final WContainer root;
+    private WWidget popup;
+
+    /** Dropdowns can cover controls outside their scrolled parent. Route input to the top layer only. */
+    public void setPopup(WWidget popup) {
+        this.popup = popup;
+        if (popup != null) root.mouseMoved(-10000, -10000, lastMouseX, lastMouseY);
+        else root.mouseMoved(lastMouseX, lastMouseY, lastMouseX, lastMouseY);
+    }
+
+    private WWidget inputRoot() {
+        return popup == null ? root : popup;
+    }
 
     protected final GuiTheme theme;
 
@@ -85,7 +97,10 @@ public abstract class WidgetScreen extends Screen {
     public void toggleHide() {
         closing = false;
         hiding = !hiding;
-        if (hiding) loopWidgets(root, WWidget::onMenuHidden);
+        if (hiding) {
+            loopWidgets(root, WWidget::onMenuHidden);
+            if (popup != null) popup.onMenuHidden();
+        }
     }
 
     public static boolean restoreMenu() {
@@ -181,7 +196,7 @@ public abstract class WidgetScreen extends Screen {
         mouseX *= s;
         mouseY *= s;
 
-        root.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
+        inputRoot().mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
         lastMouseX = mouseX;
         lastMouseY = mouseY;
 
@@ -192,7 +207,7 @@ public abstract class WidgetScreen extends Screen {
             }
         });
 
-        return root.mouseClicked(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()), doubled);
+        return inputRoot().mouseClicked(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()), doubled);
     }
 
     @Override
@@ -209,7 +224,7 @@ public abstract class WidgetScreen extends Screen {
         if (debug && click.button() == MOUSE_BUTTON_RIGHT)
             DEBUG_RENDERER.mouseReleased(root, new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()), 0);
 
-        return root.mouseReleased(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()));
+        return inputRoot().mouseReleased(new MouseButtonEvent(mouseX, mouseY, click.buttonInfo()));
     }
 
     @Override
@@ -220,7 +235,7 @@ public abstract class WidgetScreen extends Screen {
         mouseX *= s;
         mouseY *= s;
 
-        root.mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
+        inputRoot().mouseMoved(mouseX, mouseY, lastMouseX, lastMouseY);
 
         lastMouseX = mouseX;
         lastMouseY = mouseY;
@@ -230,6 +245,12 @@ public abstract class WidgetScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (locked) return false;
 
+        if (popup != null) {
+            double scale = mc.getWindow().getGuiScale();
+            popup.mouseMoved(mouseX * scale, mouseY * scale, lastMouseX, lastMouseY);
+            popup.mouseScrolled(verticalAmount);
+            return true;
+        }
         root.mouseScrolled(verticalAmount);
 
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -238,6 +259,8 @@ public abstract class WidgetScreen extends Screen {
     @Override
     public boolean keyReleased(@NonNull KeyEvent event) {
         if (locked) return false;
+
+        if (popup != null) return true;
 
         boolean ctrl = SystemUtils.IS_OS_MAC
             ? Input.modsMatch(event.modifiers(), MOD_SUPER)
@@ -259,6 +282,8 @@ public abstract class WidgetScreen extends Screen {
     @Override
     public boolean keyPressed(@NonNull KeyEvent input) {
         if (locked) return false;
+
+        if (popup != null) return popup.keyPressed(input);
 
         boolean shouldReturn = root.keyPressed(input) || super.keyPressed(input);
         if (shouldReturn) return true;
@@ -306,14 +331,14 @@ public abstract class WidgetScreen extends Screen {
     public void keyRepeated(KeyEvent input) {
         if (locked) return;
 
-        root.keyRepeated(input);
+        inputRoot().keyRepeated(input);
     }
 
     @Override
     public boolean charTyped(@NonNull CharacterEvent input) {
         if (locked) return false;
 
-        return root.charTyped(input);
+        return inputRoot().charTyped(input);
     }
 
     @Override
@@ -379,7 +404,11 @@ public abstract class WidgetScreen extends Screen {
         boolean tooltip;
         try (var ignored = RENDERER.fade(0, 0, getWindowWidth(), getWindowHeight(), animProgress)) {
             RENDERER.begin(graphics, captureBackdrop());
-            root.render(RENDERER, mouseX, mouseY, delta / 20);
+            if (popup == null) root.render(RENDERER, mouseX, mouseY, delta / 20);
+            else {
+                root.render(RENDERER, -10000, -10000, delta / 20);
+                RENDERER.absolutePost(() -> popup.render(RENDERER, mouseX, mouseY, delta / 20));
+            }
             RENDERER.end();
 
             if (theme instanceof MeteorGuiTheme meteorTheme) themeReveal.render(meteorTheme, delta / 20, RENDERER.getAlpha());

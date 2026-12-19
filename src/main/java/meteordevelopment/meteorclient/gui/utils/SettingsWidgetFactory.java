@@ -45,6 +45,10 @@ public abstract class SettingsWidgetFactory {
         return customFactories.containsKey(setting.getClass());
     }
 
+    public boolean hasFactory(Setting<?> setting) {
+        return getFactory(setting.getClass()) != null;
+    }
+
     protected Factory getFactory(Class<?> settingClass) {
         if (customFactories.containsKey(settingClass)) return customFactories.get(settingClass).apply(theme);
         return factories.get(settingClass);

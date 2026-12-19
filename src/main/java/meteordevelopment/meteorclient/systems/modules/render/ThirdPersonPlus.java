@@ -27,6 +27,9 @@ import net.minecraft.world.phys.Vec3;
  * See META-INF/licenses/NeoRaven-ThirdPersonPlus.md for source and license.
  */
 public class ThirdPersonPlus extends Module {
+    private static final long OPEN_DURATION_NS = 1_500_000_000L;
+    private static final long CLOSE_DURATION_NS = 300_000_000L;
+
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgMotion = settings.createGroup("Motion Camera");
 
@@ -66,6 +69,66 @@ public class ThirdPersonPlus extends Module {
     private long lastNanos;
     private float yaw;
     private float pitch;
+    private boolean transitioning;
+    private boolean closing;
+    private long transitionStart;
+    private double transitionFrom;
+    private double transitionTarget;
+    private double transitionAmount = 1;
+    private CameraType transitionPerspective;
+
+    private void beginTransition(double target) {
+        transitioning = true;
+        closing = target == 0;
+        transitionFrom = transitionAmount;
+        transitionTarget = target;
+        transitionStart = 0;
+        transitionPerspective = mc.options.getCameraType();
+    }
+
+    private void updateTransition(long now) {
+        if (transitionStart == 0) transitionStart = now;
+        long duration = closing ? CLOSE_DURATION_NS : OPEN_DURATION_NS;
+        double t = Math.clamp((now - transitionStart) / (double) duration, 0, 1);
+        double progress = closing ? t : 1 - Math.pow(1 - t, 8);
+        transitionAmount = transitionFrom + (transitionTarget - transitionFrom) * progress;
+        transitioning = t < 1;
+    }
+
+    private void cancelTransition() {
+        if (closing && mc.options.getCameraType() == transitionPerspective) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        }
+        transitioning = false;
+        closing = false;
+        transitionStart = 0;
+        transitionAmount = isActive() ? 1 : 0;
+    }
+
+    // Runs from the camera hook even after the module has unsubscribed on disable.
+    // Complete before vanilla reads the perspective so hands/body use the same state.
+    public void prepareCamera() {
+        if (!transitioning) return;
+        if (!cameraAvailable() || Modules.get().isDeactivating()
+            || mc.options.getCameraType() != transitionPerspective
+            || (lastLevel != null && lastLevel != mc.level)
+            || (lastEntity != null && lastEntity != mc.getCameraEntity())
+            || (lastAnchor != null && mc.getCameraEntity().position().distanceToSqr(lastAnchor) > 64)) {
+            cancelTransition();
+            reset();
+            return;
+        }
+        updateTransition(System.nanoTime());
+        if (closing && !transitioning) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            reset();
+            closing = false;
+        }
+    }
+
+    public float cameraDistance() {
+        return (float) (distance.get() * transitionAmount);
+    }
 
     public ThirdPersonPlus() {
         super(Categories.Render, "3rd-person+", "Adjust third-person height, distance and FOV with a smooth motion camera.", "third-person", "thirdperson");
@@ -73,18 +136,37 @@ public class ThirdPersonPlus extends Module {
 
     @Override
     public void onActivate() {
-        reset();
-        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        boolean reversing = closing && cameraAvailable()
+            && mc.options.getCameraType() == transitionPerspective
+            && lastLevel == mc.level && lastEntity == mc.getCameraEntity();
+        if (!reversing) {
+            reset();
+            transitionAmount = 0;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }
+        beginTransition(1);
     }
 
     @Override
     public void onDeactivate() {
-        reset();
-        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        if (Modules.get().isDeactivating() || !cameraAvailable()
+            || mc.options.getCameraType().isFirstPerson() || transitionAmount <= 0) {
+            cancelTransition();
+            transitionAmount = 0;
+            reset();
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            return;
+        }
+        beginTransition(0);
     }
 
     @EventHandler
     private void onGameLeft(GameLeftEvent event) {
+        clearCamera();
+    }
+
+    public void clearCamera() {
+        cancelTransition();
         reset();
     }
 
@@ -97,9 +179,19 @@ public class ThirdPersonPlus extends Module {
         lastNanos = 0;
     }
 
-    public boolean ownsCamera() {
-        return isActive() && mc.level != null && mc.getCameraEntity() != null
+    private boolean cameraAvailable() {
+        return mc.level != null && mc.getCameraEntity() != null
             && !Modules.get().isActive(Freecam.class) && !Modules.get().isActive(HighwayBuilder.class);
+    }
+
+    public boolean ownsCamera() {
+        return (isActive() || closing) && cameraAvailable();
+    }
+
+    public float selfModelAlpha() {
+        if (!ownsCamera() || mc.player == null || mc.options.getCameraType().isFirstPerson()) return 1;
+        double distance = mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition());
+        return (float) Math.clamp((distance - 0.8) / 2.2, 0, 1);
     }
 
     public boolean thirdPerson() {
@@ -107,13 +199,15 @@ public class ThirdPersonPlus extends Module {
     }
 
     public int baseFov(int original) {
-        return thirdPerson() && customFov.get() ? fov.get() : original;
+        return thirdPerson() && customFov.get()
+            ? (int) Math.round(original + (fov.get() - original) * transitionAmount) : original;
     }
 
     // Called once per camera update, after the native eye anchor (including minecart interpolation)
     // has been established and before mirroring and the native third-person collision sweep.
     public Vec3 updateAnchor(Camera camera, Entity entity) {
         if (!ownsCamera()) {
+            cancelTransition();
             reset();
             return camera.position();
         }
@@ -121,6 +215,11 @@ public class ThirdPersonPlus extends Module {
         Vec3 anchor = camera.position();
         CameraType perspective = mc.options.getCameraType();
         long now = System.nanoTime();
+        if (transitioning && lastAnchor != null
+            && entity.position().distanceToSqr(lastAnchor) > 64) {
+            cancelTransition();
+            perspective = mc.options.getCameraType();
+        }
         double elapsed = (now - lastNanos) / 1_000_000.0;
         boolean snap = lastNanos == 0 || lastEntity != entity || lastLevel != mc.level
             || lastPerspective != perspective || elapsed > 250 || mc.isPaused()
@@ -156,7 +255,7 @@ public class ThirdPersonPlus extends Module {
         if (offset.lengthSqr() > 36) offset = offset.normalize().scale(6);
         // Keep the state bounded too, so high-speed travel cannot create a long recovery tail.
         trail = anchor.add(offset);
-        Vec3 desired = trail.add(0, height.get(), 0);
+        Vec3 desired = anchor.add(trail.subtract(anchor).add(0, height.get(), 0).scale(transitionAmount));
         return clip.get() ? desired : collide(anchor, desired, entity);
     }
 

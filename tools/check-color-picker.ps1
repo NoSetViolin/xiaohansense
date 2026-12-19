@@ -2,9 +2,10 @@ param(
     [Parameter(Mandatory = $true)][string]$MinecraftHome,
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$JavaHome,
-    [ValidateSet('ColorPickerCheck', 'ProfileMenuCheck', 'MenuFadeCheck')][string]$Fixture = 'ColorPickerCheck',
+    [ValidateSet('ColorPickerCheck', 'ProfileMenuCheck', 'ProfileManagerCheck', 'MenuFadeCheck', 'RegistryDropdownCheck')][string]$Fixture = 'ColorPickerCheck',
     [ValidateSet('vulkan', 'opengl')][string]$Backend = 'vulkan',
-    [string]$WorldSource
+    [string]$WorldSource,
+    [string]$Language = 'en_us'
 )
 $ErrorActionPreference = 'Stop'
 $pickerProject = Split-Path $PSScriptRoot -Parent
@@ -15,11 +16,13 @@ if ($pickerVersion.inheritsFrom -or $pickerVersion.mainClass -ne 'net.fabricmc.l
 }
 switch ($Fixture) {
     'ProfileMenuCheck' { $checkId = 'profile-menu-check'; $checkUser = 'ProfileCheck' }
+    'ProfileManagerCheck' { $checkId = 'profile-manager-check'; $checkUser = 'ProfileTest' }
+    'RegistryDropdownCheck' { $checkId = 'registry-dropdown-check'; $checkUser = 'SelectorTest' }
     'MenuFadeCheck' { $checkId = 'menu-fade-check'; $checkUser = 'FadeCheck' }
     default { $checkId = 'color-picker-check'; $checkUser = 'PickerCheck' }
 }
-if ($WorldSource -and ($Fixture -ne 'ProfileMenuCheck' -or !(Test-Path -LiteralPath (Join-Path $WorldSource 'level.dat')))) {
-    throw 'WorldSource requires the profile menu fixture and a test world containing level.dat.'
+if ($WorldSource -and ($Fixture -notin @('ProfileMenuCheck', 'ProfileManagerCheck', 'RegistryDropdownCheck') -or !(Test-Path -LiteralPath (Join-Path $WorldSource 'level.dat')))) {
+    throw 'WorldSource requires a supported UI fixture and a test world containing level.dat.'
 }
 $pickerRoot = Join-Path $pickerProject ("build/$checkId/" + [guid]::NewGuid().ToString('N'))
 $pickerRun = Join-Path $pickerRoot 'run'
@@ -49,7 +52,7 @@ foreach ($pickerLibrary in $pickerVersion.libraries) {
     $pickerClasspath += $pickerLibraryFile
 }
 $pickerClasspath += Join-Path $pickerVersionDir "$Version.jar"
-$pickerMeteor = Join-Path $pickerProject 'build/libs/xiaohansense-26.4.jar'
+$pickerMeteor = Join-Path $pickerProject 'build/libs/xiaohansense-26.4.1.jar'
 Copy-Item -LiteralPath $pickerMeteor -Destination $pickerMods
 $pickerApi = @(Get-ChildItem -LiteralPath (Join-Path $pickerVersionDir 'mods') -Filter 'fabric-api-*.jar')
 if ($pickerApi.Count -ne 1) { throw 'Expected one installed Fabric API jar.' }
@@ -76,7 +79,7 @@ if ($LASTEXITCODE -ne 0) { throw "Could not compile $Fixture." }
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $pickerClasses 'fabric.mod.json') -Encoding utf8
 & (Join-Path $JavaHome 'bin/jar.exe') --create --file (Join-Path $pickerMods "$checkId.jar") -C $pickerClasses .
 if ($LASTEXITCODE -ne 0) { throw "Could not package $Fixture." }
-@(('preferredGraphicsBackend:"' + $Backend + '"'), 'fullscreen:false', 'maxFps:60', 'renderDistance:2',
+@(('preferredGraphicsBackend:"' + $Backend + '"'), 'fullscreen:false', ('lang:' + $Language), 'maxFps:60', 'renderDistance:2',
     'simulationDistance:5', 'soundCategory_master:0.0') |
     Set-Content -LiteralPath (Join-Path $pickerRun 'options.txt') -Encoding utf8
 $pickerArguments = @(
