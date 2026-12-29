@@ -54,7 +54,7 @@ public class AutoEat extends Module {
             Items.SPIDER_EYE,
             Items.SUSPICIOUS_STEW
         )
-        .filter(Utils::isFood)
+        .filter(item -> Utils.canUpdate() && Utils.isFood(item))
         .bypassFilterWhenSavingAndLoading()
         .build()
     );

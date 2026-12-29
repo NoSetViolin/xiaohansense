@@ -74,7 +74,8 @@ public class ModuleScreen extends WidgetScreen {
     @Override
     public void tick() {
         super.tick();
-        if (panel != null && panel.visibilityChanged()) panel.refreshContent();
+        // A selection can change sibling visibility. Keep its anchor alive until the user finishes.
+        if (panel != null && !hasPopup() && panel.visibilityChanged()) panel.refreshContent();
     }
 
     @Override

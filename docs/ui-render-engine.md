@@ -63,8 +63,9 @@ UI 现在使用独立的 SDF 形状管线，在 Minecraft 的 GPU 抽象上提�
 
 - `WModuleTabs` 按顺序显示有可见设置的组。标签栏根据字体实测宽度安排图标、文字和间隔。空间不足时优先保留名称，仍放不下时可用两侧方向按钮或滚轮切换。切组时正文回到顶部，动态更新保留仍可用的当前组。无可见设置时直接显示 Module。
 - `ModuleSettings` 按原设置顺序排版。连续颜色每行最多三个，连续数值滑杆每行最多两个，长标题自适应。数值支持直接编辑，悬停时左侧图标变成重置入口。颜色项左键打开[模态调色板](color-picker.md)，右键重置。列表、文本、坐标、下拉和扩展类型继续复用设置工厂及其校验与回调。
-- Xray 的 Whitelist 和 ESP 的 Entities 等方块、实体列表使用同一个双列下拉菜单。外观参考 [Hitboxes 和 Prefer 的下拉控件](https://github.com/Fdiue/neverlose-last/blob/ed68d3bd09dded38df3e4ccdeca2edd5d01eae67/examples/example_win32_directx11/neverlose_menu.cpp#L155-L175)。收起时显示名称摘要，多项选择附带数量。展开时浮层右边缘对齐控件，优先向下，空间不足时向上。保留详情页和滚动位置，Esc 或点击外侧收起。
-- 左右列独立滚动，单击左侧整行加入，单击右侧整行移除，可连续多选。名称和搜索使用游戏本地化名称，也可搜索注册 ID。物品图标仅为可见行按需创建。实体按类别分组，Select all 和 Clear 只操作相应列里匹配搜索的同组实体。方块沿用各设置的过滤条件，旗帜与挂墙版本联动。
+- 模块中的 Select 统一由 `DefaultSettingsWidgetFactory` 注册。所有模块可调用 `theme.selector(RegistrySelection.multiple(setting, source, name))` 创建双列多选，或用 `RegistrySelection.single` 创建单选。内置的候选来源、筛选器、搜索别名与图标集中在 `SettingSelectors`。外观参考 [Hitboxes 和 Prefer 的下拉控件](https://github.com/Fdiue/neverlose-last/blob/ed68d3bd09dded38df3e4ccdeca2edd5d01eae67/examples/example_win32_directx11/neverlose_menu.cpp#L155-L175)。收起时显示名称摘要，多项选择附带数量。展开时浮层右边缘对齐控件，优先向下，空间不足时向上。保留详情页和滚动位置，Esc 或点击外侧收起。
+- 方块、实体、物品、附魔、模块、数据包、粒子、声音、状态效果、储物方块和容器类型使用双列多选。左右列独立滚动，单击左侧整行加入，单击右侧整行移除，可连续多选。名称和搜索使用游戏本地化名称，也可搜索注册 ID。物品图标仅为可见行按需创建。实体按类别分组，Select all 和 Clear 只操作相应列里匹配搜索的同组实体。方块沿用各设置的过滤条件，旗帜与挂墙版本联动。附魔允许在搜索栏输入资源 ID 并按 Enter 添加。模块支持别名搜索，声音支持本地化字幕搜索。依赖物品组件和标签的筛选在进入世界后生效，标题界面保留已选项。Auto Tool 的两个列表和 Auto Eat、Auto Mend 一样，保存和读取时跳过依赖世界的筛选，避免未进世界时丢失选择。操作立即通知设置，关联设置的显示或隐藏在收起后更新，以免重排时移动浮层。
+- 方块、物品、药水和字体的单选使用同款单列浮层，点击一行直接应用并关闭。字体按实际可用字重列出。效果等级映射在浮层内点击行输入等级，回车或移开焦点提交。文件选择、逐方块配置、自由文本列表和调色板沿用专用编辑器。
 - 单选下拉框收起时以文字和箭头显示当前值，展开时用对勾标记选中项。弹出列表优先接收点击，即使选项超出正文范围或覆盖固定标签和其他设置，也不会触发下层操作。
 - 末尾的 Module 标签保留快捷键、释放切换、通知偏好、配置复制与粘贴，以及模块原有的自定义操作。设置内容独立滚动，标题与标签保持固定。
 
@@ -99,7 +100,7 @@ Meteor 主题的 General 设置新增：
 
 `ProfileManagerCheck` 覆盖档案增删改、手动保存、切换、整行滚动、跨行松开、删除确认、中文混排、逐参数文件和损坏文件拒绝。操作说明与回归命令见[档案及菜单入口排查](profiles.md)。
 
-双列选择器使用 `tools/check-color-picker.ps1 -Fixture RegistryDropdownCheck`，传入与下方示例相同的安装、版本和 JDK 参数。可加 `-Language zh_cn` 查看中文名称，加 `-WorldSource <测试世界目录>` 复制存档并检查 Ins 恢复。检查运行目录中的 `dropdown.ok`、两页截图、小窗口截图及退出日志。
+公共选择器使用 `tools/check-color-picker.ps1 -Fixture RegistryDropdownCheck`，传入与下方示例相同的安装、版本和 JDK 参数。可加 `-Language zh_cn` 查看中文名称，加 `-WorldSource <测试世界目录>` 复制存档并检查 Ins 恢复。检查运行目录中的 `dropdown.ok`、各类型截图、小窗口截图及退出日志。
 
 账户菜单实机检查沿用调色板的隔离启动脚本，传入完整 Fabric 安装、版本目录名和 JDK 25。默认在标题界面检查，附加 `-WorldSource <测试世界目录>` 可复制单人世界并验证玩家实际使用的皮肤纹理。默认夹具仍为 `ColorPickerCheck`。
 

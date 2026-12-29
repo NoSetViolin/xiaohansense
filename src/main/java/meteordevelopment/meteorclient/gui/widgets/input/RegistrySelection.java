@@ -6,92 +6,124 @@
 package meteordevelopment.meteorclient.gui.widgets.input;
 
 import meteordevelopment.meteorclient.gui.screens.settings.base.SortingHelper;
-import meteordevelopment.meteorclient.settings.BlockListSetting;
-import meteordevelopment.meteorclient.settings.EntityTypeListSetting;
 import meteordevelopment.meteorclient.settings.Setting;
-import meteordevelopment.meteorclient.utils.misc.Names;
-import meteordevelopment.meteorclient.utils.render.DisplayItemUtils;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.SpawnEggItem;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.*;
 
-import static meteordevelopment.meteorclient.MeteorClient.mc;
+/** Data and behavior for a searchable selector. Read settings lazily because reset can replace the collection. */
+public final class RegistrySelection<T> {
+    private final Supplier<? extends Iterable<T>> source;
+    final Function<T, String> name;
+    private Function<T, String[]> aliases;
+    Predicate<T> include = _ -> true;
+    Function<T, ItemStack> icon;
+    Function<T, String> group = _ -> "";
+    private List<String> groupOrder = List.of();
+    private Function<T, T> paired;
+    Function<String, T> manual;
+    Setting<T> single;
+    Setting<? extends Collection<T>> multiple;
+    ToIntFunction<T> level;
+    ObjIntConsumer<T> setLevel;
 
-/** Registry-specific rules shared by the collapsed summary and the two selection columns. */
-record RegistrySelection<T>(Setting<? extends Collection<T>> setting, Registry<T> registry, Predicate<T> include,
-                            Function<T, String> name, Function<T, ItemStack> icon, Function<T, String> group,
-                            Function<T, T> paired) {
-    static RegistrySelection<Block> blocks(BlockListSetting setting) {
-        var blocks = BuiltInRegistries.BLOCK;
-        return new RegistrySelection<>(setting, blocks, block -> !blocks.getKey(block).getPath().endsWith("_wall_banner")
-            && (setting.filter == null ? block != Blocks.AIR : setting.filter.test(block)), Names::get,
-            DisplayItemUtils::toStack, _ -> "", block -> {
-                var id = blocks.getKey(block);
-                if (!id.getPath().endsWith("_banner")) return null;
-                return blocks.getOptional(id.withPath(path -> path.replaceFirst("_banner$", "_wall_banner"))).orElse(null);
-            });
+    private RegistrySelection(Supplier<? extends Iterable<T>> source, Function<T, String> name) {
+        this.source = source;
+        this.name = name;
     }
 
-    static RegistrySelection<EntityType<?>> entities(EntityTypeListSetting setting) {
-        return new RegistrySelection<>(setting, BuiltInRegistries.ENTITY_TYPE,
-            type -> setting.filter == null || setting.filter.test(type), Names::get, RegistrySelection::entityIcon,
-            type -> switch (type.getCategory()) {
-                case CREATURE -> "Animals";
-                case WATER_AMBIENT, WATER_CREATURE, UNDERGROUND_WATER_CREATURE, AXOLOTLS -> "Water Animals";
-                case MONSTER -> "Monsters";
-                case AMBIENT -> "Ambient";
-                case MISC -> "Misc";
-            }, _ -> null);
+    public static <T> RegistrySelection<T> single(Setting<T> setting, Supplier<? extends Iterable<T>> source, Function<T, String> name) {
+        var model = new RegistrySelection<T>(source, name);
+        model.single = setting;
+        return model;
     }
 
-    private static ItemStack entityIcon(EntityType<?> type) {
-        if (type == EntityTypes.PLAYER) return DisplayItemUtils.toStack(Items.PLAYER_HEAD);
-        var id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-        var items = BuiltInRegistries.ITEM;
-        // Item components may not have been bound yet on the title screen.
-        var item = items.getOptional(id.withSuffix("_spawn_egg")).or(() -> items.getOptional(id));
-        if (item.isPresent()) return DisplayItemUtils.toStack(item.get());
-        if (mc.level != null) {
-            var egg = SpawnEggItem.byId(type);
-            if (egg.isPresent()) return DisplayItemUtils.toStack(egg.get().value());
-        }
-        return DisplayItemUtils.toStack(Items.EGG);
+    public static <T> RegistrySelection<T> multiple(Setting<? extends Collection<T>> setting, Supplier<? extends Iterable<T>> source, Function<T, String> name) {
+        var model = new RegistrySelection<T>(source, name);
+        model.multiple = setting;
+        return model;
     }
 
-    List<T> matches(String query) {
+    static <T> RegistrySelection<T> levels(Supplier<? extends Iterable<T>> source, Function<T, String> name,
+                                           ToIntFunction<T> level, ObjIntConsumer<T> setLevel) {
+        var model = new RegistrySelection<T>(source, name);
+        model.level = level;
+        model.setLevel = setLevel;
+        return model;
+    }
+
+    public RegistrySelection<T> filter(Predicate<T> include) {
+        if (include != null) this.include = include;
+        return this;
+    }
+
+    public RegistrySelection<T> icon(Function<T, ItemStack> icon) {
+        this.icon = icon;
+        return this;
+    }
+
+    public RegistrySelection<T> aliases(Function<T, String[]> aliases) {
+        this.aliases = aliases;
+        return this;
+    }
+
+    public RegistrySelection<T> id(Function<T, Identifier> id) {
+        return aliases(value -> new String[] { id.apply(value).toString() });
+    }
+
+    RegistrySelection<T> group(Function<T, String> group, List<String> order) {
+        this.group = group;
+        groupOrder = order;
+        return this;
+    }
+
+    RegistrySelection<T> paired(Function<T, T> paired) {
+        this.paired = paired;
+        return this;
+    }
+
+    RegistrySelection<T> manual(Function<String, T> manual) {
+        this.manual = manual;
+        return this;
+    }
+
+    boolean showInSummary(T value) {
+        // Avoid running world-dependent filters every frame. Paired wall banners share a single row.
+        return paired == null || include.test(value);
+    }
+
+    private String[] searchNames(T value) {
+        if (aliases == null) return new String[] { name.apply(value) };
+        String[] extra = aliases.apply(value);
+        String[] names = Arrays.copyOf(extra, extra.length + 1);
+        names[extra.length] = name.apply(value);
+        return names;
+    }
+
+    List<T> matches(Iterable<T> choices, String query) {
         List<T> result = new ArrayList<>();
-        SortingHelper.sort(registry, include, value -> new String[] { name.apply(value), registry.getKey(value).toString() }, query)
-            .forEach(result::add);
-        if (query.isBlank()) result.sort(Comparator.comparingInt(value -> switch (group.apply(value)) {
-            case "Animals" -> 0;
-            case "Water Animals" -> 1;
-            case "Monsters" -> 2;
-            case "Ambient" -> 3;
-            default -> 4;
-        }));
+        SortingHelper.sort(choices, include, this::searchNames, query).forEach(result::add);
+        if (query.isBlank() && !groupOrder.isEmpty()) result.sort(Comparator.comparingInt(value -> groupOrder.indexOf(group.apply(value))));
         return result;
     }
 
+    Iterable<T> choices() {
+        return source.get();
+    }
+
     void transfer(List<T> values, boolean select) {
-        var current = setting.get();
+        var current = multiple.get();
         var changed = new LinkedHashSet<T>();
         for (T value : values) {
             changed.add(value);
-            T companion = paired.apply(value);
+            T companion = paired == null ? null : paired.apply(value);
             if (companion != null) changed.add(companion);
         }
         if (select) {
@@ -99,6 +131,6 @@ record RegistrySelection<T>(Setting<? extends Collection<T>> setting, Registry<T
             if (changed.isEmpty()) return;
             current.addAll(changed);
         } else if (!current.removeAll(changed)) return;
-        setting.onChanged();
+        multiple.onChanged();
     }
 }

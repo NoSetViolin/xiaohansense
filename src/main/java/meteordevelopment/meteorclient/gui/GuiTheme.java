@@ -139,6 +139,10 @@ public abstract class GuiTheme implements ISerializable<GuiTheme> {
         return textBox(text, (_, _) -> true, null);
     }
 
+    public <T> WRegistryDropdown<T> selector(RegistrySelection<T> selection) {
+        return w(new WRegistryDropdown<>(selection));
+    }
+
     public abstract <T> WDropdown<T> dropdown(T[] values, T value);
 
     @SuppressWarnings("unchecked")

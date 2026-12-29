@@ -70,10 +70,12 @@ public enum MyPotion {
     Weakness(Potions.WEAKNESS, Items.FERMENTED_SPIDER_EYE),
     WeaknessLong(Potions.LONG_WEAKNESS, Items.FERMENTED_SPIDER_EYE, Items.REDSTONE);
 
+    public final Holder<Potion> type;
     public final Supplier<ItemStack> potion;
     public final Item[] ingredients;
 
     MyPotion(Holder<Potion> potion, Item... ingredients) {
+        this.type = potion;
         this.potion = () -> {
             ItemStack stack = DisplayItemUtils.toStack(Items.POTION);
             stack.set(DataComponents.POTION_CONTENTS, new PotionContents(potion));

@@ -61,6 +61,10 @@ public abstract class WidgetScreen extends Screen {
         else root.mouseMoved(lastMouseX, lastMouseY, lastMouseX, lastMouseY);
     }
 
+    public boolean hasPopup() {
+        return popup != null;
+    }
+
     private WWidget inputRoot() {
         return popup == null ? root : popup;
     }

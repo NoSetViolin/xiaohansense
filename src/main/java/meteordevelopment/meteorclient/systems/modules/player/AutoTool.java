@@ -104,7 +104,8 @@ public class AutoTool extends Module {
         .name("whitelist")
         .description("The tools you want to use.")
         .visible(() -> listMode.get() == ListMode.Whitelist)
-        .filter(AutoTool::isTool)
+        .filter(item -> Utils.canUpdate() && isTool(item))
+        .bypassFilterWhenSavingAndLoading()
         .build()
     );
 
@@ -112,7 +113,8 @@ public class AutoTool extends Module {
         .name("blacklist")
         .description("The tools you don't want to use.")
         .visible(() -> listMode.get() == ListMode.Blacklist)
-        .filter(AutoTool::isTool)
+        .filter(item -> Utils.canUpdate() && isTool(item))
+        .bypassFilterWhenSavingAndLoading()
         .build()
     );
 

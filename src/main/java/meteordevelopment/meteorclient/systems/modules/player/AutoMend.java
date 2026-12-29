@@ -29,7 +29,7 @@ public class AutoMend extends Module {
     private final Setting<List<Item>> blacklist = sgGeneral.add(new ItemListSetting.Builder()
         .name("blacklist")
         .description("Item blacklist.")
-        .filter(item -> item.components().get(DataComponents.DAMAGE) != null)
+        .filter(item -> Utils.canUpdate() && item.components().get(DataComponents.DAMAGE) != null)
         .bypassFilterWhenSavingAndLoading()                                                        
         .build()
     );
